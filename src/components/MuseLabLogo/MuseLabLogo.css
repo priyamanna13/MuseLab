@@ -1,0 +1,16 @@
+.muselab-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  pointer-events: none;
+}
+
+.muselab-logo__img {
+  display: block;
+  width: clamp(210px, 34vw, 360px);
+  max-width: 82vw;
+  height: auto;
+  aspect-ratio: 723 / 210;
+  object-fit: contain;
+}

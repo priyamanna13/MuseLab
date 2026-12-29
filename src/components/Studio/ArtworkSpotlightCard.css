@@ -1,0 +1,191 @@
+.art-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: inherit;
+  perspective: 900px;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.art-tile:focus-visible .art-tile__surface {
+  outline: 2px solid #f4efe6;
+  outline-offset: 4px;
+}
+
+.art-tile__surface {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #121212;
+  border: 1px solid rgba(232, 227, 217, 0.14);
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 260ms ease,
+    opacity 220ms ease;
+}
+
+.art-tile.is-square .art-tile__surface {
+  aspect-ratio: 1 / 1;
+}
+
+.art-tile.is-wide .art-tile__surface {
+  aspect-ratio: 16 / 9;
+}
+
+.art-tile.is-poster .art-tile__surface {
+  aspect-ratio: 2 / 3;
+}
+
+.art-tile.is-hovered .art-tile__surface {
+  border-color: rgba(244, 239, 230, 0.38);
+  box-shadow: 0 22px 42px -18px rgba(0, 0, 0, 0.85);
+  transition:
+    transform 90ms linear,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.art-tile.is-selected .art-tile__surface {
+  border-color: #f4efe6;
+  box-shadow:
+    0 0 0 1px #f4efe6,
+    0 24px 48px -22px rgba(244, 239, 230, 0.18),
+    0 18px 36px -16px rgba(0, 0, 0, 0.9);
+}
+
+.art-tile__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+}
+
+.art-tile__placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 18px;
+  text-align: center;
+  background:
+    radial-gradient(
+      140% 100% at 50% 0%,
+      rgba(244, 239, 230, 0.055) 0%,
+      rgba(16, 16, 16, 0) 65%
+    ),
+    #111111;
+}
+
+.art-tile__index {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: rgba(232, 227, 217, 0.42);
+}
+
+.art-tile__label {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: #f4efe6;
+}
+
+.art-tile__meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.44);
+}
+
+.art-tile__spotlight {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(
+    240px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgba(244, 239, 230, 0.14),
+    rgba(244, 239, 230, 0.04) 40%,
+    transparent 72%
+  );
+}
+
+.art-tile.is-hovered .art-tile__spotlight {
+  opacity: 1;
+}
+
+.art-tile__rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(244, 239, 230, 0.08);
+}
+
+.art-tile__status {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  background: rgba(8, 8, 8, 0.78);
+  color: rgba(244, 239, 230, 0.76);
+  border: 1px solid rgba(232, 227, 217, 0.2);
+  opacity: 0;
+  transform: translateY(4px);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.art-tile.is-hovered .art-tile__status,
+.art-tile:focus-visible .art-tile__status {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.art-tile.is-selected .art-tile__status {
+  opacity: 1;
+  transform: translateY(0);
+  background: #f4efe6;
+  color: #080808;
+  border-color: #f4efe6;
+}
+
+@media (hover: none) {
+  .art-tile__status {
+    opacity: 0.9;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-tile__surface {
+    transform: none;
+    transition: border-color 180ms ease, box-shadow 180ms ease;
+  }
+}

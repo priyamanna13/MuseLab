@@ -1,0 +1,15 @@
+.giant-cd-scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.giant-cd-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

@@ -1,0 +1,311 @@
+.st-final-preview {
+  display: flex;
+  flex-direction: column;
+  width: 390px;
+  flex-shrink: 0;
+  max-height: 100%;
+  gap: 12px;
+}
+
+.st-final-preview.is-music-video {
+  width: 420px;
+}
+
+.st-final-preview.is-short-film {
+  width: 410px;
+}
+
+.st-fp__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-fp__stage-tag {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.54);
+  margin-bottom: 4px;
+}
+
+.st-fp__heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: #f4efe6;
+}
+
+.st-fp__pill {
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 227, 217, 0.18);
+  color: rgba(232, 227, 217, 0.65);
+  margin-top: 2px;
+}
+
+.st-fp__pill.is-live {
+  color: #f4efe6;
+  border-color: rgba(244, 239, 230, 0.42);
+}
+
+.st-fp__pill.is-ready {
+  color: #f4efe6;
+  border-color: rgba(200, 184, 154, 0.45);
+}
+
+.st-fp__canvas {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: #101010;
+  border: 1px solid rgba(244, 239, 230, 0.22);
+  border-radius: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.9);
+}
+
+/* Short film theatrical horizontal split inside preview */
+.st-fp__canvas.is-short-film {
+  display: flex;
+  flex-direction: column;
+}
+
+.st-fp__artwork {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(232, 227, 217, 0.1);
+  background: #141414;
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.st-fp__artwork.is-square {
+  aspect-ratio: 1 / 1;
+  max-height: 290px;
+}
+
+.st-fp__artwork.is-wide {
+  aspect-ratio: 16 / 9;
+}
+
+.st-fp__artwork.is-poster {
+  aspect-ratio: 2 / 3;
+  max-height: 310px;
+  margin-inline: auto;
+  background: #0c0c0c;
+}
+
+.st-fp__artwork-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.st-fp__artwork-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  text-align: center;
+  width: 100%;
+  height: 100%;
+}
+
+.st-fp__artwork-empty.is-chosen {
+  background:
+    radial-gradient(
+      140% 100% at 50% 0%,
+      rgba(244, 239, 230, 0.08) 0%,
+      transparent 70%
+    ),
+    #131313;
+}
+
+.st-fp__artwork-kicker {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.48);
+}
+
+.st-fp__artwork-empty strong {
+  font-size: 14px;
+  font-weight: 500;
+  color: #f4efe6;
+}
+
+.st-fp__artwork-sub {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: rgba(232, 227, 217, 0.45);
+  max-width: 240px;
+}
+
+.st-fp__duration {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: rgba(8, 8, 8, 0.84);
+  color: #f4efe6;
+}
+
+.st-fp__content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px 20px;
+}
+
+.st-fp__billing {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: rgba(232, 227, 217, 0.46);
+}
+
+.st-fp__title-btn,
+.st-fp__desc-btn,
+.st-fp__tags-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.st-fp__title-btn:hover .st-fp__title,
+.st-fp__desc-btn:hover .st-fp__description {
+  color: #ffffff;
+}
+
+.st-fp__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+  color: #f4efe6;
+  word-break: break-word;
+  transition: color 150ms ease;
+}
+
+.st-fp__byline {
+  margin: -4px 0 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(232, 227, 217, 0.5);
+}
+
+.st-fp__description {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: rgba(244, 239, 230, 0.8);
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  transition: color 150ms ease;
+}
+
+.st-fp__description.is-muted {
+  color: rgba(232, 227, 217, 0.42);
+}
+
+.st-fp__pending {
+  font-size: 12px;
+  color: rgba(232, 227, 217, 0.48);
+  font-style: italic;
+}
+
+.st-fp__hashtags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(232, 227, 217, 0.08);
+}
+
+.st-fp__tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  color: rgba(244, 239, 230, 0.78);
+}
+
+.st-fp__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-fp__copy-all {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 10px 16px;
+  border-radius: 7px;
+  border: 1px solid #f4efe6;
+  background: #f4efe6;
+  color: #080808;
+  cursor: pointer;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+
+.st-fp__copy-all:hover:not(:disabled) {
+  background: #ffffff;
+}
+
+.st-fp__copy-all:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.st-fp__source-note {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  color: rgba(232, 227, 217, 0.46);
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .st-final-preview,
+  .st-final-preview.is-music-video,
+  .st-final-preview.is-short-film {
+    width: 100%;
+  }
+}

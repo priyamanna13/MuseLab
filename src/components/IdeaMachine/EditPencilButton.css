@@ -1,0 +1,45 @@
+.im-pencil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 227, 217, 0.14);
+  background: rgba(244, 239, 230, 0.03);
+  color: rgba(232, 227, 217, 0.56);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    opacity 180ms ease;
+}
+
+.im-pencil:hover {
+  color: #f4efe6;
+  border-color: rgba(244, 239, 230, 0.44);
+  background: rgba(244, 239, 230, 0.1);
+}
+
+.im-pencil:focus-visible {
+  outline: 2px solid #f4efe6;
+  outline-offset: 2px;
+  color: #f4efe6;
+}
+
+.im-pencil--overlay {
+  border-color: rgba(244, 239, 230, 0.24);
+  background: rgba(8, 8, 8, 0.62);
+  color: rgba(244, 239, 230, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.im-pencil--overlay:hover {
+  background: rgba(8, 8, 8, 0.86);
+  border-color: rgba(244, 239, 230, 0.58);
+  color: #f4efe6;
+}

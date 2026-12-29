@@ -1,0 +1,24 @@
+:root {
+  color-scheme: dark;
+  font-family: 'Plus Jakarta Sans', 'Avenir Next', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100dvh;
+  background-color: #080808;
+  color: #f4efe6;
+  font-family: 'Plus Jakarta Sans', 'Avenir Next', 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

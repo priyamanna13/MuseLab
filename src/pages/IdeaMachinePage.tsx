@@ -1,0 +1,688 @@
+import { useCallback, useMemo, useState } from 'react';
+import MuseLabLogo from '../components/MuseLabLogo/MuseLabLogo';
+import CategorySelector from '../components/IdeaMachine/CategorySelector';
+import MediaUpload from '../components/IdeaMachine/MediaUpload';
+import ProjectNameInput from '../components/IdeaMachine/ProjectNameInput';
+import CreativeBriefInput from '../components/IdeaMachine/CreativeBriefInput';
+import GenreSelector from '../components/IdeaMachine/GenreSelector';
+import MoodSelector from '../components/IdeaMachine/MoodSelector';
+import AudienceSelector, {
+  CUSTOM_AUDIENCE_ID
+} from '../components/IdeaMachine/AudienceSelector';
+import CreativeDirectionSelector from '../components/IdeaMachine/CreativeDirectionSelector';
+import GenerateButton from '../components/IdeaMachine/GenerateButton';
+import EditPencilButton from '../components/IdeaMachine/EditPencilButton';
+import {
+  AUDIENCE_OPTIONS,
+  CATEGORY_OPTIONS,
+  CREATIVE_DIRECTION_OPTIONS,
+  GENRES_BY_CATEGORY,
+  MOOD_OPTIONS,
+  OTHER_DIRECTION_ID
+} from '../data/ideaMachineConfig';
+import { validateMediaFile } from '../services/mediaUploadService';
+import type {
+  BriefSectionId,
+  IdeaMachineFormState,
+  MediaAssetReference,
+  ProjectCategory,
+  SubmittedProjectBrief
+} from '../types/ideaMachine';
+import './IdeaMachinePage.css';
+
+export interface IdeaMachinePageProps {
+  form: IdeaMachineFormState;
+  onFormChange: React.Dispatch<React.SetStateAction<IdeaMachineFormState>>;
+  unlockedStep: number;
+  onUnlockedStepChange: React.Dispatch<React.SetStateAction<number>>;
+  existingBrief: SubmittedProjectBrief | null;
+  onNavigateLanding: () => void;
+  onNavigateSavedProjects: () => void;
+  onEnterStudio: (
+    brief: SubmittedProjectBrief,
+    mediaAsset: MediaAssetReference | null
+  ) => void;
+}
+
+/**
+ * Exact sequential flow:
+ * Phase 1 — Initial Project Setup (Left):
+ *   1. Project Format
+ *   2. Media Upload
+ * Phase 2 — Creative Identity (Right):
+ *   3. Project Name
+ *   4. Creative Brief
+ *   5. Mood
+ *   6. Creative Direction
+ * Phase 3 — Project Classification (Left):
+ *   7. Genre
+ *   8. Target Audience
+ * Final:
+ *   9. Generate Content -> Studio
+ */
+export function IdeaMachinePage({
+  form,
+  onFormChange: setForm,
+  unlockedStep,
+  onUnlockedStepChange: setUnlockedStep,
+  onNavigateLanding,
+  onNavigateSavedProjects,
+  onEnterStudio
+}: IdeaMachinePageProps) {
+  const [activeSection, setActiveSection] = useState<BriefSectionId | null>(() =>
+    unlockedStep >= 9 ? null : 'category'
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const hasFormat = form.category !== null;
+  const showMedia = unlockedStep >= 2 && hasFormat;
+  const showName = unlockedStep >= 3;
+  const showBrief = unlockedStep >= 4;
+  const showMood = unlockedStep >= 5;
+  const showDirection = unlockedStep >= 6;
+  const showGenre = unlockedStep >= 7;
+  const showAudience = unlockedStep >= 8;
+  const showGenerate = unlockedStep >= 9;
+
+  // Revalidate existing local media whenever project format changes
+  const mediaCompatibilityError = useMemo(() => {
+    if (!form.category || !form.mediaAsset) return null;
+    const check = validateMediaFile(form.mediaAsset.file, form.category);
+    return check.valid
+      ? null
+      : check.error ?? 'Selected file is incompatible with this format.';
+  }, [form.category, form.mediaAsset]);
+
+  const mediaValid = form.mediaAsset !== null && mediaCompatibilityError === null;
+
+  const audienceResolved =
+    form.targetAudience === CUSTOM_AUDIENCE_ID
+      ? form.customAudience.trim().length > 0
+      : form.targetAudience !== null;
+  const hasOtherDirection = form.creativeDirections.includes(OTHER_DIRECTION_ID);
+  const directionValid =
+    form.creativeDirections.length > 0 &&
+    (!hasOtherDirection || form.otherDirection.trim().length > 0);
+
+  const activeCategoryMeta = useMemo(
+    () => CATEGORY_OPTIONS.find((c) => c.id === form.category) ?? null,
+    [form.category]
+  );
+
+  const availableGenres = useMemo(
+    () => (form.category ? GENRES_BY_CATEGORY[form.category] : []),
+    [form.category]
+  );
+
+  const completedCount = useMemo(() => {
+    let count = 0;
+    if (form.category) count += 1;
+    if (mediaValid) count += 1;
+    if (form.projectName.trim().length > 0) count += 1;
+    if (form.creativeBrief.trim().length >= 8) count += 1;
+    if (form.mood) count += 1;
+    if (directionValid) count += 1;
+    if (form.genre) count += 1;
+    if (audienceResolved) count += 1;
+    return count;
+  }, [form, mediaValid, audienceResolved, directionValid]);
+
+  const isComplete = completedCount === 8;
+
+  const advanceTo = useCallback(
+    (nextStep: number, nextSection: BriefSectionId | null) => {
+      setUnlockedStep((prev) => Math.max(prev, nextStep));
+      setActiveSection(nextSection);
+    },
+    [setUnlockedStep]
+  );
+
+  const handleCategorySelect = useCallback(
+    (category: ProjectCategory) => {
+      const wasNull = form.category === null;
+      const nextGenres = GENRES_BY_CATEGORY[category];
+      const keepGenre = form.genre && nextGenres.some((g) => g.id === form.genre);
+      const mediaStillValid = form.mediaAsset
+        ? validateMediaFile(form.mediaAsset.file, category).valid
+        : true;
+
+      setForm((prev) => ({
+        ...prev,
+        category,
+        genre: keepGenre ? prev.genre : null
+      }));
+
+      if (wasNull) {
+        advanceTo(2, 'media');
+      } else if (!mediaStillValid) {
+        setActiveSection('media');
+      } else if (!keepGenre && unlockedStep >= 7) {
+        setActiveSection('genre');
+      } else {
+        setActiveSection(null);
+      }
+    },
+    [form.category, form.genre, form.mediaAsset, unlockedStep, advanceTo, setForm]
+  );
+
+  const handleMediaChange = useCallback(
+    (mediaAsset: MediaAssetReference | null) => {
+      setForm((prev) => ({ ...prev, mediaAsset }));
+      if (!mediaAsset) {
+        setActiveSection('media');
+      }
+    },
+    [setForm]
+  );
+
+  const handleMediaContinue = useCallback(() => {
+    if (!mediaValid) return;
+    if (unlockedStep < 3) {
+      advanceTo(3, 'projectName');
+    } else {
+      setActiveSection(null);
+    }
+  }, [mediaValid, unlockedStep, advanceTo]);
+
+  const handleNameContinue = useCallback(() => {
+    if (form.projectName.trim().length === 0) return;
+    if (unlockedStep < 4) {
+      advanceTo(4, 'creativeBrief');
+    } else {
+      setActiveSection(null);
+    }
+  }, [form.projectName, unlockedStep, advanceTo]);
+
+  const handleBriefContinue = useCallback(() => {
+    if (form.creativeBrief.trim().length < 8) return;
+    if (unlockedStep < 5) {
+      advanceTo(5, 'mood');
+    } else {
+      setActiveSection(null);
+    }
+  }, [form.creativeBrief, unlockedStep, advanceTo]);
+
+  const handleMoodSelect = useCallback(
+    (moodId: string) => {
+      setForm((prev) => ({ ...prev, mood: moodId }));
+    },
+    [setForm]
+  );
+
+  const handleMoodContinue = useCallback(() => {
+    if (form.mood === null) return;
+    if (unlockedStep < 6) {
+      advanceTo(6, 'direction');
+    } else {
+      setActiveSection(null);
+    }
+  }, [form.mood, unlockedStep, advanceTo]);
+
+  const handleToggleDirection = useCallback(
+    (directionId: string) => {
+      setForm((prev) => {
+        const exists = prev.creativeDirections.includes(directionId);
+        const next = exists
+          ? prev.creativeDirections.filter((id) => id !== directionId)
+          : [...prev.creativeDirections, directionId];
+        return { ...prev, creativeDirections: next };
+      });
+    },
+    [setForm]
+  );
+
+  const handleDirectionContinue = useCallback(() => {
+    if (!directionValid) return;
+    if (unlockedStep < 7) {
+      advanceTo(7, 'genre');
+    } else {
+      setActiveSection(null);
+    }
+  }, [directionValid, unlockedStep, advanceTo]);
+
+  const handleGenreSelect = useCallback(
+    (genreId: string) => {
+      setForm((prev) => ({ ...prev, genre: genreId }));
+    },
+    [setForm]
+  );
+
+  const handleGenreContinue = useCallback(() => {
+    if (form.genre === null) return;
+    if (unlockedStep < 8) {
+      advanceTo(8, 'audience');
+    } else {
+      setActiveSection(null);
+    }
+  }, [form.genre, unlockedStep, advanceTo]);
+
+  const handleAudienceSelect = useCallback(
+    (audienceId: string) => {
+      setForm((prev) => ({ ...prev, targetAudience: audienceId }));
+    },
+    [setForm]
+  );
+
+  const handleAudienceContinue = useCallback(() => {
+    if (!audienceResolved) return;
+    if (unlockedStep < 9) {
+      advanceTo(9, null);
+    } else {
+      setActiveSection(null);
+    }
+  }, [audienceResolved, unlockedStep, advanceTo]);
+
+  const handleGenerate = useCallback(() => {
+    if (!isComplete || !form.category || !form.mediaAsset || !form.genre || !form.mood) {
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const categoryMeta = CATEGORY_OPTIONS.find((c) => c.id === form.category);
+    const genreMeta = GENRES_BY_CATEGORY[form.category].find((g) => g.id === form.genre);
+    const moodMeta = MOOD_OPTIONS.find((m) => m.id === form.mood);
+    const audienceMeta = AUDIENCE_OPTIONS.find((a) => a.id === form.targetAudience);
+    const isCustomAudience = form.targetAudience === CUSTOM_AUDIENCE_ID;
+
+    const directionLabels = form.creativeDirections.map((id) => {
+      if (id === OTHER_DIRECTION_ID) {
+        return form.otherDirection.trim() ? `Other: ${form.otherDirection.trim()}` : 'Other';
+      }
+      return CREATIVE_DIRECTION_OPTIONS.find((d) => d.id === id)?.label ?? id;
+    });
+
+    const asset = form.mediaAsset;
+    const payload: SubmittedProjectBrief = {
+      schemaVersion: '2.1',
+      submittedAt: new Date().toISOString(),
+      category: form.category,
+      categoryLabel: categoryMeta?.label ?? form.category,
+      media: {
+        id: asset.id,
+        fileName: asset.fileName,
+        extension: asset.extension,
+        mimeType: asset.mimeType,
+        sizeBytes: asset.sizeBytes,
+        sizeLabel: asset.sizeLabel,
+        kind: asset.kind,
+        durationSeconds: asset.durationSeconds,
+        storageMode: asset.storageMode,
+        status: asset.status
+      },
+      projectName: form.projectName.trim(),
+      creativeBrief: form.creativeBrief.trim(),
+      genre: genreMeta?.label ?? form.genre,
+      mood: moodMeta?.label ?? form.mood,
+      targetAudience: isCustomAudience
+        ? form.customAudience.trim()
+        : audienceMeta?.label ?? '',
+      isCustomAudience,
+      creativeDirections: directionLabels,
+      otherDirection: hasOtherDirection ? form.otherDirection.trim() : '',
+      customInstructions: form.customInstructions.trim()
+    };
+
+    window.setTimeout(() => {
+      setIsSubmitting(false);
+      onEnterStudio(payload, asset);
+    }, 280);
+  }, [form, isComplete, hasOtherDirection, onEnterStudio]);
+
+  const isFormatEditing = activeSection === 'category' || !hasFormat;
+  const isMediaEditing =
+    activeSection === 'media' || unlockedStep === 2 || !mediaValid;
+  const isNameEditing = activeSection === 'projectName' || unlockedStep === 3;
+  const isBriefEditing = activeSection === 'creativeBrief' || unlockedStep === 4;
+  const isMoodEditing =
+    activeSection === 'mood' || unlockedStep === 5 || (showMood && form.mood === null);
+  const isDirectionEditing =
+    activeSection === 'direction' ||
+    unlockedStep === 6 ||
+    (showDirection && !directionValid);
+  const isGenreEditing =
+    activeSection === 'genre' || unlockedStep === 7 || (showGenre && form.genre === null);
+  const isAudienceEditing =
+    activeSection === 'audience' ||
+    unlockedStep === 8 ||
+    (showAudience && !audienceResolved);
+
+  const boardModeClass =
+    !hasFormat || isFormatEditing
+      ? 'is-initial'
+      : !showName
+        ? 'is-upload-stage'
+        : 'is-two-col';
+
+  return (
+    <div className="im-page">
+      <div className="im-page__backdrop" aria-hidden="true" />
+
+      <header className="im-nav">
+        <div className="im-nav__left">
+          <button
+            type="button"
+            className="im-nav__logo-btn"
+            onClick={onNavigateLanding}
+            aria-label="Return to MuseLab landing experience"
+          >
+            <MuseLabLogo className="im-nav__logo" />
+          </button>
+        </div>
+
+        <nav className="im-nav__right" aria-label="Workspace navigation">
+          <span className="im-nav__progress" aria-live="polite">
+            <span className="im-nav__progress-num">
+              {String(completedCount).padStart(2, '0')}
+            </span>
+            <span className="im-nav__progress-sep">/</span>
+            <span>08</span>
+          </span>
+
+          <button
+            type="button"
+            className="im-nav__link"
+            onClick={onNavigateSavedProjects}
+          >
+            Saved Projects
+          </button>
+        </nav>
+      </header>
+
+      <main className="im-main">
+        <section
+          className={`im-intro${hasFormat ? ' is-compact' : ''}`}
+          aria-label="Introduction"
+        >
+          <h1 className="im-intro__title">Let&apos;s shape your next release.</h1>
+          {!hasFormat && (
+            <p className="im-intro__sub">
+              Start with an idea. We&apos;ll help you build its identity.
+            </p>
+          )}
+        </section>
+
+        {/* Unified editorial two-column project canvas */}
+        <div className={`im-board ${boardModeClass}`}>
+          <div className="im-col im-col--left">
+            {/* LEFT 01: PROJECT FORMAT */}
+            <section
+              className={`im-cell im-cell--format${isFormatEditing ? ' is-wide is-editing' : ' is-settled'}`}
+              aria-labelledby="board-format-label"
+            >
+              <div className="im-cell__head">
+                <span id="board-format-label" className="im-cell__label">
+                  Project Format
+                </span>
+                {hasFormat && !isFormatEditing && (
+                  <EditPencilButton
+                    label="Edit project format"
+                    onClick={() => setActiveSection('category')}
+                  />
+                )}
+              </div>
+              <CategorySelector
+                categories={CATEGORY_OPTIONS}
+                selectedCategory={form.category}
+                isActive={isFormatEditing}
+                onSelect={handleCategorySelect}
+                onRequestChange={() => setActiveSection('category')}
+              />
+            </section>
+
+            {/* LEFT 02: MEDIA UPLOAD */}
+            {showMedia && showName && form.category && (
+              <section
+                className={`im-cell im-cell--media im-cell--reveal${isMediaEditing ? ' is-editing' : ' is-settled'}`}
+                aria-labelledby="board-media-label"
+              >
+                <div className="im-cell__head">
+                  <span id="board-media-label" className="im-cell__label">
+                    Media
+                  </span>
+                  {unlockedStep > 2 && mediaValid && !isMediaEditing && (
+                    <EditPencilButton
+                      label="Edit media"
+                      onClick={() => setActiveSection('media')}
+                    />
+                  )}
+                </div>
+                <MediaUpload
+                  category={form.category}
+                  asset={form.mediaAsset}
+                  compatibilityError={mediaCompatibilityError}
+                  isActive={isMediaEditing}
+                  onAssetChange={handleMediaChange}
+                  onContinue={handleMediaContinue}
+                />
+              </section>
+            )}
+
+            {/* LEFT 07: GENRE */}
+            {showGenre && (
+              <section
+                className={`im-cell im-cell--genre im-cell--reveal${isGenreEditing ? ' is-editing' : ' is-settled'}`}
+                aria-labelledby="board-genre-label"
+              >
+                <div className="im-cell__head">
+                  <span id="board-genre-label" className="im-cell__label">
+                    Genre
+                  </span>
+                  {unlockedStep > 7 && form.genre !== null && !isGenreEditing && (
+                    <EditPencilButton
+                      label="Edit genre"
+                      onClick={() => setActiveSection('genre')}
+                    />
+                  )}
+                </div>
+                <GenreSelector
+                  category={form.category}
+                  categoryLabel={activeCategoryMeta?.label ?? 'Project'}
+                  options={availableGenres}
+                  value={form.genre}
+                  isActive={isGenreEditing}
+                  onChange={handleGenreSelect}
+                  onContinue={handleGenreContinue}
+                  onEdit={() => setActiveSection('genre')}
+                />
+              </section>
+            )}
+
+            {/* LEFT 08: TARGET AUDIENCE */}
+            {showAudience && (
+              <section
+                className={`im-cell im-cell--audience im-cell--reveal${isAudienceEditing ? ' is-editing' : ' is-settled'}`}
+                aria-labelledby="board-audience-label"
+              >
+                <div className="im-cell__head">
+                  <span id="board-audience-label" className="im-cell__label">
+                    Target Audience
+                  </span>
+                  {unlockedStep > 8 && audienceResolved && !isAudienceEditing && (
+                    <EditPencilButton
+                      label="Edit target audience"
+                      onClick={() => setActiveSection('audience')}
+                    />
+                  )}
+                </div>
+                <AudienceSelector
+                  options={AUDIENCE_OPTIONS}
+                  selectedAudienceId={form.targetAudience}
+                  customAudience={form.customAudience}
+                  isActive={isAudienceEditing}
+                  onSelectAudience={handleAudienceSelect}
+                  onCustomAudienceChange={(customAudience) =>
+                    setForm((prev) => ({ ...prev, customAudience }))
+                  }
+                  onContinue={handleAudienceContinue}
+                  onEdit={() => setActiveSection('audience')}
+                />
+              </section>
+            )}
+          </div>
+
+          {(showMedia && !showName && form.category) || showName ? (
+            <div className="im-col im-col--right">
+              {/* During Step 2 upload stage, Media sits beside Format for balance */}
+              {showMedia && !showName && form.category && (
+                <section
+                  className={`im-cell im-cell--media im-cell--reveal${isMediaEditing ? ' is-editing' : ' is-settled'}`}
+                  aria-labelledby="board-media-label"
+                >
+                  <div className="im-cell__head">
+                    <span id="board-media-label" className="im-cell__label">
+                      Media
+                    </span>
+                  </div>
+                  <MediaUpload
+                    category={form.category}
+                    asset={form.mediaAsset}
+                    compatibilityError={mediaCompatibilityError}
+                    isActive={isMediaEditing}
+                    onAssetChange={handleMediaChange}
+                    onContinue={handleMediaContinue}
+                  />
+                </section>
+              )}
+
+              {/* RIGHT 03: PROJECT NAME */}
+              {showName && (
+                <section
+                  className={`im-cell im-cell--name im-cell--reveal${isNameEditing ? ' is-editing' : ' is-settled'}`}
+                  aria-labelledby="board-name-label"
+                >
+                  <div className="im-cell__head">
+                    <span id="board-name-label" className="im-cell__label">
+                      Project Name
+                    </span>
+                    {unlockedStep > 3 && !isNameEditing && (
+                      <EditPencilButton
+                        label="Edit project name"
+                        onClick={() => setActiveSection('projectName')}
+                      />
+                    )}
+                  </div>
+                  <ProjectNameInput
+                    value={form.projectName}
+                    isActive={isNameEditing}
+                    onChange={(projectName) =>
+                      setForm((prev) => ({ ...prev, projectName }))
+                    }
+                    onContinue={handleNameContinue}
+                    onEdit={() => setActiveSection('projectName')}
+                  />
+                </section>
+              )}
+
+              {/* RIGHT 04: CREATIVE BRIEF */}
+              {showBrief && (
+                <section
+                  className={`im-cell im-cell--brief im-cell--reveal${isBriefEditing ? ' is-editing' : ' is-settled'}`}
+                  aria-labelledby="board-brief-label"
+                >
+                  <div className="im-cell__head">
+                    <span id="board-brief-label" className="im-cell__label">
+                      Creative Brief
+                    </span>
+                    {unlockedStep > 4 && !isBriefEditing && (
+                      <EditPencilButton
+                        label="Edit creative brief"
+                        onClick={() => setActiveSection('creativeBrief')}
+                      />
+                    )}
+                  </div>
+                  <CreativeBriefInput
+                    value={form.creativeBrief}
+                    isActive={isBriefEditing}
+                    onChange={(creativeBrief) =>
+                      setForm((prev) => ({ ...prev, creativeBrief }))
+                    }
+                    onContinue={handleBriefContinue}
+                    onEdit={() => setActiveSection('creativeBrief')}
+                  />
+                </section>
+              )}
+
+              {/* RIGHT 05: MOOD */}
+              {showMood && (
+                <section
+                  className={`im-cell im-cell--mood im-cell--reveal${isMoodEditing ? ' is-editing' : ' is-settled'}`}
+                  aria-labelledby="board-mood-label"
+                >
+                  <div className="im-cell__head">
+                    <span id="board-mood-label" className="im-cell__label">
+                      Mood
+                    </span>
+                    {unlockedStep > 5 && form.mood !== null && !isMoodEditing && (
+                      <EditPencilButton
+                        label="Edit mood"
+                        onClick={() => setActiveSection('mood')}
+                      />
+                    )}
+                  </div>
+                  <MoodSelector
+                    moods={MOOD_OPTIONS}
+                    selectedMood={form.mood}
+                    isActive={isMoodEditing}
+                    onSelect={handleMoodSelect}
+                    onContinue={handleMoodContinue}
+                    onRequestChange={() => setActiveSection('mood')}
+                  />
+                </section>
+              )}
+
+              {/* RIGHT 06: CREATIVE DIRECTION */}
+              {showDirection && (
+                <section
+                  className={`im-cell im-cell--direction im-cell--reveal${isDirectionEditing ? ' is-editing' : ' is-settled'}`}
+                  aria-labelledby="board-direction-label"
+                >
+                  <div className="im-cell__head">
+                    <span id="board-direction-label" className="im-cell__label">
+                      Creative Direction
+                    </span>
+                    {unlockedStep > 6 && directionValid && !isDirectionEditing && (
+                      <EditPencilButton
+                        label="Edit creative direction"
+                        onClick={() => setActiveSection('direction')}
+                      />
+                    )}
+                  </div>
+                  <CreativeDirectionSelector
+                    options={CREATIVE_DIRECTION_OPTIONS}
+                    selectedDirections={form.creativeDirections}
+                    otherDirection={form.otherDirection}
+                    customInstructions={form.customInstructions}
+                    isActive={isDirectionEditing}
+                    onToggleDirection={handleToggleDirection}
+                    onOtherDirectionChange={(otherDirection) =>
+                      setForm((prev) => ({ ...prev, otherDirection }))
+                    }
+                    onCustomInstructionsChange={(customInstructions) =>
+                      setForm((prev) => ({ ...prev, customInstructions }))
+                    }
+                    onContinue={handleDirectionContinue}
+                    onEdit={() => setActiveSection('direction')}
+                  />
+                </section>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        {/* FINAL GENERATION AREA */}
+        {showGenerate && (
+          <section className="im-final im-cell--reveal" aria-label="Generate content">
+            <GenerateButton
+              disabled={!isComplete}
+              isSubmitting={isSubmitting}
+              onClick={handleGenerate}
+            />
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default IdeaMachinePage;
