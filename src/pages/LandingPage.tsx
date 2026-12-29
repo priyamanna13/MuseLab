@@ -36,12 +36,24 @@ const TIMELINE_STOPS: TimelineMeta[] = [
   { id: 'cta', label: 'Create', num: '06', scrollPos: 1 }
 ];
 
+const CD_FOV_DEG = 36;
+const CD_HALF_TAN = Math.tan(((CD_FOV_DEG / 2) * Math.PI) / 180);
+// Outer disc radius (~1.003 + chamfer) plus horizontal breathing room on portrait viewports.
+const CD_RADIUS_FRAMED = 1.15;
+
 function computeCameraZ(baseZ: number, aspect: number): number {
-  // On portrait mobile viewports, pull camera slightly further back so the
-  // full monumental disc still reads cleanly at Opening & Final Reveal.
-  if (aspect < 0.68) return baseZ * 1.48;
-  if (aspect < 0.9) return baseZ * 1.24;
-  return baseZ;
+  // Preserve exact approved desktop / landscape framing untouched.
+  if (aspect >= 0.9) return baseZ;
+  // On portrait mobile viewports, fit the full circular disc cleanly inside
+  // the horizontal frustum without clipping either edge.
+  const minFitZ = CD_RADIUS_FRAMED / (CD_HALF_TAN * Math.max(0.32, aspect));
+  return Math.max(baseZ * 1.24, minFitZ);
+}
+
+function getInitialCameraZ(baseZ: number): number {
+  if (typeof window === 'undefined') return baseZ;
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  return computeCameraZ(baseZ, aspect);
 }
 
 /**
@@ -75,7 +87,7 @@ export function LandingPage({
   const cdStateRef = useRef<CdSceneState>({
     cameraX: 0,
     cameraY: 0,
-    cameraZ: 3.65,
+    cameraZ: getInitialCameraZ(4.05),
     lookAtX: 0,
     lookAtY: 0,
     discX: 0,
@@ -95,7 +107,28 @@ export function LandingPage({
     SAMPLE_SONG.youtubeTitles[0].id
   );
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [viewportKey, setViewportKey] = useState(() =>
+    typeof window !== 'undefined'
+      ? `${Math.round(window.innerWidth / 20)}x${Math.round(window.innerHeight / 40)}`
+      : 'desktop'
+  );
   const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    const onViewportResize = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const next = `${Math.round(window.innerWidth / 20)}x${Math.round(window.innerHeight / 40)}`;
+        setViewportKey((prev) => (prev === next ? prev : next));
+      });
+    };
+    window.addEventListener('resize', onViewportResize, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', onViewportResize);
+    };
+  }, []);
 
   const handleCopy = useCallback(async (key: string, text: string) => {
     try {
@@ -486,7 +519,7 @@ export function LandingPage({
       scrollTriggerRef.current = null;
       ctx.revert();
     };
-  }, []);
+  }, [viewportKey]);
 
   const currentMeta = TIMELINE_STOPS[activeStop];
   void currentMeta;
