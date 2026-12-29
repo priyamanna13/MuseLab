@@ -1,18 +1,11 @@
-.st-final-preview {
+.st-final-preview,
+.st-final-preview.is-music-video,
+.st-final-preview.is-short-film {
   display: flex;
   flex-direction: column;
-  width: 390px;
-  flex-shrink: 0;
-  max-height: 100%;
+  width: 100%;
+  min-width: 0;
   gap: 12px;
-}
-
-.st-final-preview.is-music-video {
-  width: 420px;
-}
-
-.st-final-preview.is-short-film {
-  width: 410px;
 }
 
 .st-fp__header {
@@ -66,13 +59,10 @@
 .st-fp__canvas {
   display: flex;
   flex-direction: column;
-  min-height: 0;
   background: #101010;
   border: 1px solid rgba(244, 239, 230, 0.22);
   border-radius: 12px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-width: thin;
+  overflow: hidden;
   box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.9);
 }
 

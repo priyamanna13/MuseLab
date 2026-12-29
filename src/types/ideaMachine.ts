@@ -78,7 +78,10 @@ export interface IdeaMachineFormState {
   projectName: string;
   creativeBrief: string;
   genre: string | null;
+  genres: string[];
+  customGenre: string;
   mood: string | null;
+  customMood: string;
   targetAudience: string | null;
   customAudience: string;
   creativeDirections: string[];

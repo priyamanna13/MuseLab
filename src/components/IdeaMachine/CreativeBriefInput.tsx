@@ -63,6 +63,9 @@ export function CreativeBriefInput({
       </div>
 
       <div className="im-brief__footer">
+        {!canContinue && (
+          <span className="im-brief__hint">At least 8 characters to continue.</span>
+        )}
         <button
           type="button"
           className="im-continue-btn"

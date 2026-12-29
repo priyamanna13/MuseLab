@@ -217,10 +217,22 @@ export function hydrateSavedProject(
     ? URL.createObjectURL(record.customCoverBlob)
     : null;
 
+  const hasPersistedCover = Boolean(
+    record.workspace.cover.customUpload ||
+      record.workspace.cover.videoFrames.length > 0 ||
+      record.workspace.cover.variations.length > 0
+  );
+  const restoredCoverStatus =
+    record.workspace.cover.status === 'error'
+      ? hasPersistedCover
+        ? 'completed'
+        : 'idle'
+      : record.workspace.cover.status;
+
   const workspace: StudioWorkspaceState = {
     selectedModule: record.workspace.selectedModule,
     cover: {
-      status: record.workspace.cover.status,
+      status: restoredCoverStatus,
       error: null,
       variations: record.workspace.cover.variations.map((v) => toLiveCover(v)),
       videoFrames: record.workspace.cover.videoFrames.map((f) => toLiveCover(f)),

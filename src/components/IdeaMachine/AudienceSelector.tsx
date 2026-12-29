@@ -11,7 +11,7 @@ export interface AudienceSelectorProps {
   isActive: boolean;
   onSelectAudience: (id: string) => void;
   onCustomAudienceChange: (value: string) => void;
-  onContinue: () => void;
+  onContinue: (audienceId?: string) => void;
   onEdit: () => void;
 }
 
@@ -105,6 +105,8 @@ export function AudienceSelector({
                   onClick={() => {
                     onSelectAudience(opt.id);
                     setIsOpen(false);
+                    // Single-select predefined audience advances immediately (no Continue needed)
+                    onContinue(opt.id);
                   }}
                 >
                   <span className="im-aud__row-main">
@@ -148,39 +150,41 @@ export function AudienceSelector({
       </div>
 
       {isCustom && (
-        <div className="im-aud__custom-wrap">
-          <label htmlFor="idea-custom-audience" className="im-aud__custom-label">
-            Describe your audience
-          </label>
-          <input
-            ref={customInputRef}
-            id="idea-custom-audience"
-            type="text"
-            className="im-aud__custom-input"
-            value={customAudience}
-            maxLength={120}
-            placeholder="e.g., Late-night lo-fi listeners, independent cinema fans..."
-            onChange={(e) => onCustomAudienceChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && hasValue) {
-                e.preventDefault();
-                onContinue();
-              }
-            }}
-          />
-        </div>
-      )}
+        <>
+          <div className="im-aud__custom-wrap">
+            <label htmlFor="idea-custom-audience" className="im-aud__custom-label">
+              Describe your audience
+            </label>
+            <input
+              ref={customInputRef}
+              id="idea-custom-audience"
+              type="text"
+              className="im-aud__custom-input"
+              value={customAudience}
+              maxLength={120}
+              placeholder="e.g., Late-night lo-fi listeners, independent cinema fans…"
+              onChange={(e) => onCustomAudienceChange(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && hasValue) {
+                  e.preventDefault();
+                  onContinue(CUSTOM_AUDIENCE_ID);
+                }
+              }}
+            />
+          </div>
 
-      <div>
-        <button
-          type="button"
-          className="im-continue-btn"
-          disabled={!hasValue}
-          onClick={onContinue}
-        >
-          Continue
-        </button>
-      </div>
+          <div>
+            <button
+              type="button"
+              className="im-continue-btn"
+              disabled={!hasValue}
+              onClick={() => onContinue(CUSTOM_AUDIENCE_ID)}
+            >
+              Continue
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

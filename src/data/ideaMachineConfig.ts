@@ -1,15 +1,15 @@
-import catMusic from '../assets/idea-machine/cat-music.jpg';
-import catMusicVideo from '../assets/idea-machine/cat-music-video.jpg';
-import catShortFilm from '../assets/idea-machine/cat-short-film.jpg';
-import moodDreamy from '../assets/idea-machine/mood-dreamy.jpg';
-import moodMelancholic from '../assets/idea-machine/mood-melancholic.jpg';
-import moodEnergetic from '../assets/idea-machine/mood-energetic.jpg';
-import moodMysterious from '../assets/idea-machine/mood-mysterious.jpg';
-import moodNostalgic from '../assets/idea-machine/mood-nostalgic.jpg';
-import moodUplifting from '../assets/idea-machine/mood-uplifting.jpg';
-import moodRomantic from '../assets/idea-machine/mood-romantic.jpg';
-import moodDark from '../assets/idea-machine/mood-dark.jpg';
-import moodPeaceful from '../assets/idea-machine/mood-peaceful.jpg';
+import catMusic from '../assets/idea-machine/cat-music.webp';
+import catMusicVideo from '../assets/idea-machine/cat-music-video.webp';
+import catShortFilm from '../assets/idea-machine/cat-short-film.webp';
+import moodDreamy from '../assets/idea-machine/mood-dreamy.webp';
+import moodMelancholic from '../assets/idea-machine/mood-melancholic.webp';
+import moodEnergetic from '../assets/idea-machine/mood-energetic.webp';
+import moodMysterious from '../assets/idea-machine/mood-mysterious.webp';
+import moodNostalgic from '../assets/idea-machine/mood-nostalgic.webp';
+import moodUplifting from '../assets/idea-machine/mood-uplifting.webp';
+import moodRomantic from '../assets/idea-machine/mood-romantic.webp';
+import moodDark from '../assets/idea-machine/mood-dark.webp';
+import moodPeaceful from '../assets/idea-machine/mood-peaceful.webp';
 
 import type {
   AudienceOption,

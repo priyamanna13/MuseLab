@@ -1,0 +1,625 @@
+.rcd-stage {
+  --sleeve-size: clamp(236px, 29vw, 372px);
+  --cd-rx: 0deg;
+  --cd-ry: 0deg;
+  --cd-sheen-rot: 0deg;
+  --disc-shift: 36%;
+
+  position: relative;
+  width: 100%;
+  scroll-margin-top: 68px;
+  padding: clamp(28px, 4.4vw, 52px) clamp(20px, 4vw, 48px) clamp(24px, 3.6vw, 38px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(22px, 3vw, 30px);
+  overflow: hidden;
+  border-bottom: 1px solid rgba(232, 227, 217, 0.08);
+  background: #080808;
+}
+
+.rcd-stage.is-extended {
+  --disc-shift: 44%;
+}
+
+/* Subtle studio ambient tint — never overpowering */
+.rcd-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.rcd-ambient__img {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: min(820px, 110%);
+  height: min(820px, 110%);
+  transform: translate(-50%, -50%) scale(1.1);
+  object-fit: cover;
+  opacity: 0.16;
+  filter: blur(56px) saturate(0.75);
+}
+
+.rcd-ambient__vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      520px 360px at 50% 38%,
+      rgba(244, 239, 230, 0.045) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      circle at 50% 44%,
+      rgba(8, 8, 8, 0.12) 0%,
+      rgba(8, 8, 8, 0.88) 72%,
+      #080808 100%
+    );
+}
+
+/* Assembly container offsets right slightly to visually center (sleeve + emerged disc) */
+.rcd-assembly-wrap {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  perspective: 1200px;
+  padding-top: 4px;
+  padding-bottom: 10px;
+}
+
+.rcd-assembly {
+  position: relative;
+  width: var(--sleeve-size);
+  height: var(--sleeve-size);
+  /* Shift left by ~half of the exposed disc arc so the whole object sits centered */
+  transform:
+    translateX(calc(var(--sleeve-size) * -0.175))
+    rotateX(var(--cd-rx))
+    rotateY(var(--cd-ry));
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rcd-assembly:hover .rcd-disc-btn {
+  transform: translateY(-50%) translateX(44%);
+}
+
+/* Soft studio table shadow beneath sleeve + disc */
+.rcd-shadow {
+  position: absolute;
+  left: -4%;
+  right: -36%;
+  bottom: -22px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.42) 48%,
+    transparent 76%
+  );
+  filter: blur(10px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Realistic emerging polycarbonate CD disc */
+.rcd-disc-btn {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 94%;
+  height: 94%;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 1;
+  transform: translateY(-50%) translateX(var(--disc-shift));
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.rcd-disc-btn:focus-visible .rcd-disc {
+  box-shadow:
+    0 0 0 2px #f4efe6,
+    0 24px 48px -18px rgba(0, 0, 0, 0.92);
+}
+
+.rcd-disc {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at center,
+      #141413 0%,
+      #1b1a18 28%,
+      #272522 54%,
+      #1c1b19 78%,
+      #2b2926 96%,
+      #3e3b36 100%
+    );
+  box-shadow:
+    0 22px 48px -14px rgba(0, 0, 0, 0.9),
+    inset 0 0 0 1px rgba(244, 239, 230, 0.24);
+}
+
+/* Concentric optical micro-grooves */
+.rcd-disc__grooves {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle at center,
+    rgba(244, 239, 230, 0.04) 0px,
+    rgba(244, 239, 230, 0.04) 1px,
+    rgba(0, 0, 0, 0.08) 1px,
+    rgba(0, 0, 0, 0.08) 3px
+  );
+  opacity: 0.72;
+}
+
+/* Anisotropic studio light wedges */
+.rcd-disc__sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from -38deg,
+    transparent 0deg,
+    rgba(244, 239, 230, 0.24) 26deg,
+    rgba(244, 239, 230, 0.03) 56deg,
+    transparent 118deg,
+    rgba(244, 239, 230, 0.16) 158deg,
+    rgba(244, 239, 230, 0.02) 198deg,
+    transparent 264deg,
+    rgba(244, 239, 230, 0.12) 318deg,
+    transparent 360deg
+  );
+  transform: rotate(var(--cd-sheen-rot));
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  mix-blend-mode: screen;
+}
+
+/* Ultra-restrained polycarbonate iridescence — warm & cool metallic hint, never neon */
+.rcd-disc__iridescence {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 18deg,
+    transparent 0deg,
+    rgba(196, 214, 224, 0.14) 36deg,
+    rgba(228, 210, 184, 0.14) 70deg,
+    rgba(202, 198, 224, 0.1) 104deg,
+    transparent 148deg,
+    rgba(196, 214, 224, 0.1) 210deg,
+    rgba(228, 210, 184, 0.12) 252deg,
+    transparent 310deg
+  );
+  transform: rotate(var(--cd-sheen-rot));
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: 0.78;
+  mix-blend-mode: color-dodge;
+}
+
+/* Cast shadow falling from the sleeve lip onto the emerging disc */
+.rcd-disc__sleeve-shadow {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.86) 0%,
+    rgba(0, 0, 0, 0.54) 34%,
+    rgba(0, 0, 0, 0.14) 56%,
+    transparent 74%
+  );
+  pointer-events: none;
+}
+
+/* Printed central disc label ring */
+.rcd-disc__label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  height: 44%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at center,
+    #161514 0%,
+    #23221f 62%,
+    #1b1a18 100%
+  );
+  border: 1px solid rgba(244, 239, 230, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12% 10%;
+  text-align: center;
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.5);
+}
+
+.rcd-disc__logo {
+  width: 58%;
+  height: auto;
+  opacity: 0.78;
+  object-fit: contain;
+}
+
+.rcd-disc__label-title {
+  font-size: clamp(7.5px, 0.68vw, 9px);
+  font-weight: 500;
+  color: rgba(244, 239, 230, 0.78);
+  max-width: 90%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rcd-disc__label-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: clamp(6.5px, 0.52vw, 7.5px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.5);
+}
+
+/* Clear polycarbonate inner clamping collar */
+.rcd-disc__collar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24%;
+  height: 24%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at center,
+    rgba(244, 239, 230, 0.08) 0%,
+    rgba(244, 239, 230, 0.16) 72%,
+    rgba(244, 239, 230, 0.05) 100%
+  );
+  border: 1px solid rgba(244, 239, 230, 0.28);
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.2);
+}
+
+/* Real spindle center hole */
+.rcd-disc__hole {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11.5%;
+  height: 11.5%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #080808;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.96),
+    0 0 0 1px rgba(244, 239, 230, 0.3);
+}
+
+.rcd-disc__rim {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(244, 239, 230, 0.24),
+    inset 0 0 10px rgba(244, 239, 230, 0.06);
+  pointer-events: none;
+}
+
+/* Square (1:1) Physical Album Sleeve */
+.rcd-sleeve {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #101010;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+  box-shadow:
+    0 26px 60px -18px rgba(0, 0, 0, 0.94),
+    0 4px 12px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(244, 239, 230, 0.2),
+    inset 1px 0 0 rgba(244, 239, 230, 0.14);
+  outline: none;
+  transition: box-shadow 220ms ease;
+}
+
+.rcd-sleeve:focus-visible {
+  box-shadow:
+    0 0 0 2px #f4efe6,
+    0 26px 60px -18px rgba(0, 0, 0, 0.94);
+}
+
+.rcd-sleeve__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rcd-sleeve:hover .rcd-sleeve__img {
+  transform: scale(1.018);
+}
+
+/* Intentional Matte Test-Pressing Sleeve fallback */
+.rcd-sleeve__blank {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: clamp(18px, 2.4vw, 28px);
+  background:
+    radial-gradient(
+      140% 100% at 15% 0%,
+      rgba(244, 239, 230, 0.065) 0%,
+      transparent 60%
+    ),
+    linear-gradient(160deg, #161514 0%, #0d0d0c 100%);
+}
+
+.rcd-sleeve__blank-brand {
+  display: inline-flex;
+  align-items: center;
+}
+
+.rcd-sleeve__blank-logo {
+  width: 78px;
+  height: auto;
+  opacity: 0.72;
+}
+
+.rcd-sleeve__blank-title {
+  margin-top: auto;
+  font-size: clamp(20px, 2.4vw, 28px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+  color: #f4efe6;
+  text-wrap: balance;
+  word-break: break-word;
+}
+
+.rcd-sleeve__blank-meta {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(232, 227, 217, 0.68);
+}
+
+.rcd-sleeve__blank-status {
+  margin-top: 16px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.56);
+}
+
+/* Folded spine crease on left edge */
+.rcd-sleeve__spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 14px;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(244, 239, 230, 0.08) 48%,
+    rgba(0, 0, 0, 0.22) 72%,
+    transparent 100%
+  );
+}
+
+/* Subtle matte paper light gradient */
+.rcd-sleeve__sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    132deg,
+    rgba(244, 239, 230, 0.08) 0%,
+    rgba(244, 239, 230, 0.015) 36%,
+    transparent 52%,
+    rgba(0, 0, 0, 0.22) 100%
+  );
+}
+
+/* Right opening shadow where the CD slides out */
+.rcd-sleeve__opening {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 14px;
+  pointer-events: none;
+  background: linear-gradient(
+    to left,
+    rgba(0, 0, 0, 0.68) 0%,
+    rgba(0, 0, 0, 0.18) 55%,
+    transparent 100%
+  );
+  box-shadow: inset -1px 0 0 rgba(244, 239, 230, 0.22);
+}
+
+/* Metadata & quiet controls directly below the centerpiece */
+.rcd-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 720px;
+  width: 100%;
+}
+
+.rcd-meta__title {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 38px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.028em;
+  color: #f4efe6;
+  text-wrap: balance;
+  word-break: break-word;
+}
+
+.rcd-meta__byline {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(232, 227, 217, 0.72);
+}
+
+.rcd-meta__duration {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rcd-actions {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+}
+
+.rcd-source-pill {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 227, 217, 0.24);
+  color: rgba(244, 239, 230, 0.88);
+  background: rgba(244, 239, 230, 0.04);
+}
+
+.rcd-source-pill.is-ai {
+  border-color: rgba(200, 184, 154, 0.56);
+  color: #f4efe6;
+}
+
+.rcd-source-pill.is-empty {
+  color: rgba(232, 227, 217, 0.68);
+}
+
+.rcd-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 227, 217, 0.24);
+  background: rgba(244, 239, 230, 0.04);
+  color: #f4efe6;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.rcd-action-btn:hover {
+  background: rgba(244, 239, 230, 0.12);
+  border-color: rgba(244, 239, 230, 0.52);
+}
+
+.rcd-action-btn:focus-visible {
+  outline: 2px solid #f4efe6;
+  outline-offset: 2px;
+}
+
+.rcd-action-btn.is-primary {
+  background: #f4efe6;
+  border-color: #f4efe6;
+  color: #080808;
+}
+
+.rcd-action-btn.is-primary:hover {
+  background: #ffffff;
+}
+
+/* Mobile portrait: keep sleeve + 36% disc comfortably inside 360px */
+@media (max-width: 640px) {
+  .rcd-stage {
+    --sleeve-size: min(58vw, 224px);
+    scroll-margin-top: 104px;
+    padding: 24px 16px 24px;
+    gap: 20px;
+  }
+
+  .rcd-assembly {
+    transform: translateX(calc(var(--sleeve-size) * -0.175));
+  }
+
+  .rcd-assembly:hover .rcd-disc-btn {
+    transform: translateY(-50%) translateX(var(--disc-shift));
+  }
+
+  .rcd-action-btn {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rcd-assembly,
+  .rcd-disc-btn,
+  .rcd-disc__sheen,
+  .rcd-disc__iridescence,
+  .rcd-sleeve__img,
+  .rcd-action-btn {
+    transition: none;
+  }
+
+  .rcd-assembly {
+    transform: translateX(calc(var(--sleeve-size) * -0.175)) !important;
+  }
+
+  .rcd-disc__sheen,
+  .rcd-disc__iridescence {
+    transform: none !important;
+  }
+}

@@ -1,11 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
-import MuseLabLogo from '../components/MuseLabLogo/MuseLabLogo';
+import GlobalNav from '../components/GlobalNav/GlobalNav';
 import CategorySelector from '../components/IdeaMachine/CategorySelector';
 import MediaUpload from '../components/IdeaMachine/MediaUpload';
 import ProjectNameInput from '../components/IdeaMachine/ProjectNameInput';
 import CreativeBriefInput from '../components/IdeaMachine/CreativeBriefInput';
-import GenreSelector from '../components/IdeaMachine/GenreSelector';
-import MoodSelector from '../components/IdeaMachine/MoodSelector';
+import GenreSelector, {
+  CUSTOM_GENRE_ID
+} from '../components/IdeaMachine/GenreSelector';
+import MoodSelector, {
+  CUSTOM_MOOD_ID
+} from '../components/IdeaMachine/MoodSelector';
 import AudienceSelector, {
   CUSTOM_AUDIENCE_ID
 } from '../components/IdeaMachine/AudienceSelector';
@@ -37,7 +41,10 @@ export interface IdeaMachinePageProps {
   onUnlockedStepChange: React.Dispatch<React.SetStateAction<number>>;
   existingBrief: SubmittedProjectBrief | null;
   onNavigateLanding: () => void;
+  onNavigateStudioWorkspace?: () => void;
   onNavigateSavedProjects: () => void;
+  onNavigateProfile?: () => void;
+  onStartNewProject?: () => void;
   onEnterStudio: (
     brief: SubmittedProjectBrief,
     mediaAsset: MediaAssetReference | null
@@ -45,20 +52,20 @@ export interface IdeaMachinePageProps {
 }
 
 /**
- * Exact sequential flow:
+ * Restored original progressive persistent workspace flow:
  * Phase 1 — Initial Project Setup (Left):
- *   1. Project Format
+ *   1. Category / Project Format
  *   2. Media Upload
- * Phase 2 — Creative Identity (Right):
+ * Phase 2 — Creative Identity (Right — wide column for Chroma Grid):
  *   3. Project Name
- *   4. Creative Brief
- *   5. Mood
- *   6. Creative Direction
+ *   4. Creative Brief / Additional Instructions
+ *   5. Mood (Chroma Grid + Custom Mood)
+ *   6. Creative Direction (Jelly Radio-inspired options)
  * Phase 3 — Project Classification (Left):
- *   7. Genre
- *   8. Target Audience
+ *   7. Genre (Jelly Radio multi-select + Custom Genre)
+ *   8. Target Audience (Animated List)
  * Final:
- *   9. Generate Content -> Studio
+ *   9. Generate Content (Specular Button) -> Studio
  */
 export function IdeaMachinePage({
   form,
@@ -66,11 +73,14 @@ export function IdeaMachinePage({
   unlockedStep,
   onUnlockedStepChange: setUnlockedStep,
   onNavigateLanding,
+  onNavigateStudioWorkspace,
   onNavigateSavedProjects,
+  onNavigateProfile,
+  onStartNewProject,
   onEnterStudio
 }: IdeaMachinePageProps) {
   const [activeSection, setActiveSection] = useState<BriefSectionId | null>(() =>
-    unlockedStep >= 9 ? null : 'category'
+    form.category !== null && unlockedStep >= 2 ? null : 'category'
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -95,10 +105,20 @@ export function IdeaMachinePage({
 
   const mediaValid = form.mediaAsset !== null && mediaCompatibilityError === null;
 
+  const hasCustomGenre = form.genres.includes(CUSTOM_GENRE_ID);
+  const genreValid =
+    form.genres.length > 0 &&
+    (!hasCustomGenre || form.customGenre.trim().length > 0);
+
+  const isCustomMood = form.mood === CUSTOM_MOOD_ID;
+  const moodValid =
+    form.mood !== null && (!isCustomMood || form.customMood.trim().length > 0);
+
   const audienceResolved =
     form.targetAudience === CUSTOM_AUDIENCE_ID
       ? form.customAudience.trim().length > 0
       : form.targetAudience !== null;
+
   const hasOtherDirection = form.creativeDirections.includes(OTHER_DIRECTION_ID);
   const directionValid =
     form.creativeDirections.length > 0 &&
@@ -114,20 +134,15 @@ export function IdeaMachinePage({
     [form.category]
   );
 
-  const completedCount = useMemo(() => {
-    let count = 0;
-    if (form.category) count += 1;
-    if (mediaValid) count += 1;
-    if (form.projectName.trim().length > 0) count += 1;
-    if (form.creativeBrief.trim().length >= 8) count += 1;
-    if (form.mood) count += 1;
-    if (directionValid) count += 1;
-    if (form.genre) count += 1;
-    if (audienceResolved) count += 1;
-    return count;
-  }, [form, mediaValid, audienceResolved, directionValid]);
-
-  const isComplete = completedCount === 8;
+  const isComplete =
+    hasFormat &&
+    mediaValid &&
+    form.projectName.trim().length > 0 &&
+    form.creativeBrief.trim().length >= 8 &&
+    moodValid &&
+    directionValid &&
+    genreValid &&
+    audienceResolved;
 
   const advanceTo = useCallback(
     (nextStep: number, nextSection: BriefSectionId | null) => {
@@ -141,7 +156,9 @@ export function IdeaMachinePage({
     (category: ProjectCategory) => {
       const wasNull = form.category === null;
       const nextGenres = GENRES_BY_CATEGORY[category];
-      const keepGenre = form.genre && nextGenres.some((g) => g.id === form.genre);
+      const keptGenres = form.genres.filter(
+        (id) => id === CUSTOM_GENRE_ID || nextGenres.some((g) => g.id === id)
+      );
       const mediaStillValid = form.mediaAsset
         ? validateMediaFile(form.mediaAsset.file, category).valid
         : true;
@@ -149,57 +166,47 @@ export function IdeaMachinePage({
       setForm((prev) => ({
         ...prev,
         category,
-        genre: keepGenre ? prev.genre : null
+        genres: keptGenres,
+        genre: keptGenres.find((id) => id !== CUSTOM_GENRE_ID) ?? null
       }));
 
       if (wasNull) {
         advanceTo(2, 'media');
       } else if (!mediaStillValid) {
         setActiveSection('media');
-      } else if (!keepGenre && unlockedStep >= 7) {
+      } else if (keptGenres.length === 0 && unlockedStep >= 7) {
         setActiveSection('genre');
       } else {
         setActiveSection(null);
       }
     },
-    [form.category, form.genre, form.mediaAsset, unlockedStep, advanceTo, setForm]
+    [form.category, form.genres, form.mediaAsset, unlockedStep, advanceTo, setForm]
   );
 
   const handleMediaChange = useCallback(
     (mediaAsset: MediaAssetReference | null) => {
       setForm((prev) => ({ ...prev, mediaAsset }));
-      if (!mediaAsset) {
-        setActiveSection('media');
-      }
+      if (!mediaAsset) setActiveSection('media');
     },
     [setForm]
   );
 
   const handleMediaContinue = useCallback(() => {
     if (!mediaValid) return;
-    if (unlockedStep < 3) {
-      advanceTo(3, 'projectName');
-    } else {
-      setActiveSection(null);
-    }
+    if (unlockedStep < 3) advanceTo(3, 'projectName');
+    else setActiveSection(null);
   }, [mediaValid, unlockedStep, advanceTo]);
 
   const handleNameContinue = useCallback(() => {
     if (form.projectName.trim().length === 0) return;
-    if (unlockedStep < 4) {
-      advanceTo(4, 'creativeBrief');
-    } else {
-      setActiveSection(null);
-    }
+    if (unlockedStep < 4) advanceTo(4, 'creativeBrief');
+    else setActiveSection(null);
   }, [form.projectName, unlockedStep, advanceTo]);
 
   const handleBriefContinue = useCallback(() => {
     if (form.creativeBrief.trim().length < 8) return;
-    if (unlockedStep < 5) {
-      advanceTo(5, 'mood');
-    } else {
-      setActiveSection(null);
-    }
+    if (unlockedStep < 5) advanceTo(5, 'mood');
+    else setActiveSection(null);
   }, [form.creativeBrief, unlockedStep, advanceTo]);
 
   const handleMoodSelect = useCallback(
@@ -209,14 +216,18 @@ export function IdeaMachinePage({
     [setForm]
   );
 
-  const handleMoodContinue = useCallback(() => {
-    if (form.mood === null) return;
-    if (unlockedStep < 6) {
-      advanceTo(6, 'direction');
-    } else {
-      setActiveSection(null);
-    }
-  }, [form.mood, unlockedStep, advanceTo]);
+  const handleMoodContinue = useCallback(
+    (nextMoodId?: string) => {
+      const targetMood = nextMoodId ?? form.mood;
+      const valid =
+        targetMood !== null &&
+        (targetMood !== CUSTOM_MOOD_ID || form.customMood.trim().length > 0);
+      if (!valid) return;
+      if (unlockedStep < 6) advanceTo(6, 'direction');
+      else setActiveSection(null);
+    },
+    [form.mood, form.customMood, unlockedStep, advanceTo]
+  );
 
   const handleToggleDirection = useCallback(
     (directionId: string) => {
@@ -233,28 +244,32 @@ export function IdeaMachinePage({
 
   const handleDirectionContinue = useCallback(() => {
     if (!directionValid) return;
-    if (unlockedStep < 7) {
-      advanceTo(7, 'genre');
-    } else {
-      setActiveSection(null);
-    }
+    if (unlockedStep < 7) advanceTo(7, 'genre');
+    else setActiveSection(null);
   }, [directionValid, unlockedStep, advanceTo]);
 
-  const handleGenreSelect = useCallback(
+  const handleToggleGenre = useCallback(
     (genreId: string) => {
-      setForm((prev) => ({ ...prev, genre: genreId }));
+      setForm((prev) => {
+        const exists = prev.genres.includes(genreId);
+        const nextGenres = exists
+          ? prev.genres.filter((id) => id !== genreId)
+          : [...prev.genres, genreId];
+        return {
+          ...prev,
+          genres: nextGenres,
+          genre: nextGenres.find((id) => id !== CUSTOM_GENRE_ID) ?? null
+        };
+      });
     },
     [setForm]
   );
 
   const handleGenreContinue = useCallback(() => {
-    if (form.genre === null) return;
-    if (unlockedStep < 8) {
-      advanceTo(8, 'audience');
-    } else {
-      setActiveSection(null);
-    }
-  }, [form.genre, unlockedStep, advanceTo]);
+    if (!genreValid) return;
+    if (unlockedStep < 8) advanceTo(8, 'audience');
+    else setActiveSection(null);
+  }, [genreValid, unlockedStep, advanceTo]);
 
   const handleAudienceSelect = useCallback(
     (audienceId: string) => {
@@ -263,25 +278,42 @@ export function IdeaMachinePage({
     [setForm]
   );
 
-  const handleAudienceContinue = useCallback(() => {
-    if (!audienceResolved) return;
-    if (unlockedStep < 9) {
-      advanceTo(9, null);
-    } else {
-      setActiveSection(null);
-    }
-  }, [audienceResolved, unlockedStep, advanceTo]);
+  const handleAudienceContinue = useCallback(
+    (nextAudienceId?: string) => {
+      const targetAudience = nextAudienceId ?? form.targetAudience;
+      const valid =
+        targetAudience === CUSTOM_AUDIENCE_ID
+          ? form.customAudience.trim().length > 0
+          : targetAudience !== null;
+      if (!valid) return;
+      if (unlockedStep < 9) advanceTo(9, null);
+      else setActiveSection(null);
+    },
+    [form.targetAudience, form.customAudience, unlockedStep, advanceTo]
+  );
 
   const handleGenerate = useCallback(() => {
-    if (!isComplete || !form.category || !form.mediaAsset || !form.genre || !form.mood) {
-      return;
-    }
+    if (!isComplete || !form.category || !form.mediaAsset || !form.mood) return;
 
     setIsSubmitting(true);
 
     const categoryMeta = CATEGORY_OPTIONS.find((c) => c.id === form.category);
-    const genreMeta = GENRES_BY_CATEGORY[form.category].find((g) => g.id === form.genre);
-    const moodMeta = MOOD_OPTIONS.find((m) => m.id === form.mood);
+    const genreOptions = GENRES_BY_CATEGORY[form.category];
+    const genreLabels = Array.from(
+      new Set(
+        form.genres
+          .map((id) => {
+            if (id === CUSTOM_GENRE_ID) return form.customGenre.trim();
+            return genreOptions.find((g) => g.id === id)?.label ?? '';
+          })
+          .filter(Boolean)
+      )
+    );
+
+    const moodLabel = isCustomMood
+      ? form.customMood.trim()
+      : MOOD_OPTIONS.find((m) => m.id === form.mood)?.label ?? form.mood;
+
     const audienceMeta = AUDIENCE_OPTIONS.find((a) => a.id === form.targetAudience);
     const isCustomAudience = form.targetAudience === CUSTOM_AUDIENCE_ID;
 
@@ -312,8 +344,8 @@ export function IdeaMachinePage({
       },
       projectName: form.projectName.trim(),
       creativeBrief: form.creativeBrief.trim(),
-      genre: genreMeta?.label ?? form.genre,
-      mood: moodMeta?.label ?? form.mood,
+      genre: genreLabels.join(', '),
+      mood: moodLabel,
       targetAudience: isCustomAudience
         ? form.customAudience.trim()
         : audienceMeta?.label ?? '',
@@ -326,8 +358,8 @@ export function IdeaMachinePage({
     window.setTimeout(() => {
       setIsSubmitting(false);
       onEnterStudio(payload, asset);
-    }, 280);
-  }, [form, isComplete, hasOtherDirection, onEnterStudio]);
+    }, 240);
+  }, [form, isComplete, isCustomMood, hasOtherDirection, onEnterStudio]);
 
   const isFormatEditing = activeSection === 'category' || !hasFormat;
   const isMediaEditing =
@@ -335,13 +367,13 @@ export function IdeaMachinePage({
   const isNameEditing = activeSection === 'projectName' || unlockedStep === 3;
   const isBriefEditing = activeSection === 'creativeBrief' || unlockedStep === 4;
   const isMoodEditing =
-    activeSection === 'mood' || unlockedStep === 5 || (showMood && form.mood === null);
+    activeSection === 'mood' || unlockedStep === 5 || (showMood && !moodValid);
   const isDirectionEditing =
     activeSection === 'direction' ||
     unlockedStep === 6 ||
     (showDirection && !directionValid);
   const isGenreEditing =
-    activeSection === 'genre' || unlockedStep === 7 || (showGenre && form.genre === null);
+    activeSection === 'genre' || unlockedStep === 7 || (showGenre && !genreValid);
   const isAudienceEditing =
     activeSection === 'audience' ||
     unlockedStep === 8 ||
@@ -358,36 +390,17 @@ export function IdeaMachinePage({
     <div className="im-page">
       <div className="im-page__backdrop" aria-hidden="true" />
 
-      <header className="im-nav">
-        <div className="im-nav__left">
-          <button
-            type="button"
-            className="im-nav__logo-btn"
-            onClick={onNavigateLanding}
-            aria-label="Return to MuseLab landing experience"
-          >
-            <MuseLabLogo className="im-nav__logo" />
-          </button>
-        </div>
-
-        <nav className="im-nav__right" aria-label="Workspace navigation">
-          <span className="im-nav__progress" aria-live="polite">
-            <span className="im-nav__progress-num">
-              {String(completedCount).padStart(2, '0')}
-            </span>
-            <span className="im-nav__progress-sep">/</span>
-            <span>08</span>
-          </span>
-
-          <button
-            type="button"
-            className="im-nav__link"
-            onClick={onNavigateSavedProjects}
-          >
-            Saved Projects
-          </button>
-        </nav>
-      </header>
+      <GlobalNav
+        activeRoute="idea-machine"
+        onNavigateLanding={onNavigateLanding}
+        onNavigateIdeaMachine={() => {
+          // Already on Idea Machine
+        }}
+        onNavigateStudioWorkspace={onNavigateStudioWorkspace}
+        onNavigateSavedProjects={onNavigateSavedProjects}
+        onNavigateProfile={onNavigateProfile}
+        onStartNewProject={onStartNewProject}
+      />
 
       <main className="im-main">
         <section
@@ -402,7 +415,7 @@ export function IdeaMachinePage({
           )}
         </section>
 
-        {/* Unified editorial two-column project canvas */}
+        {/* Restored original 2-column editorial canvas; wide right column hosts Chroma Grid */}
         <div className={`im-board ${boardModeClass}`}>
           <div className="im-col im-col--left">
             {/* LEFT 01: PROJECT FORMAT */}
@@ -458,7 +471,7 @@ export function IdeaMachinePage({
               </section>
             )}
 
-            {/* LEFT 07: GENRE */}
+            {/* LEFT 07: GENRE (Jelly Radio multi-select + Custom) */}
             {showGenre && (
               <section
                 className={`im-cell im-cell--genre im-cell--reveal${isGenreEditing ? ' is-editing' : ' is-settled'}`}
@@ -468,7 +481,7 @@ export function IdeaMachinePage({
                   <span id="board-genre-label" className="im-cell__label">
                     Genre
                   </span>
-                  {unlockedStep > 7 && form.genre !== null && !isGenreEditing && (
+                  {unlockedStep > 7 && genreValid && !isGenreEditing && (
                     <EditPencilButton
                       label="Edit genre"
                       onClick={() => setActiveSection('genre')}
@@ -479,16 +492,20 @@ export function IdeaMachinePage({
                   category={form.category}
                   categoryLabel={activeCategoryMeta?.label ?? 'Project'}
                   options={availableGenres}
-                  value={form.genre}
+                  selectedGenres={form.genres}
+                  customGenre={form.customGenre}
                   isActive={isGenreEditing}
-                  onChange={handleGenreSelect}
+                  onToggleGenre={handleToggleGenre}
+                  onCustomGenreChange={(customGenre) =>
+                    setForm((prev) => ({ ...prev, customGenre }))
+                  }
                   onContinue={handleGenreContinue}
                   onEdit={() => setActiveSection('genre')}
                 />
               </section>
             )}
 
-            {/* LEFT 08: TARGET AUDIENCE */}
+            {/* LEFT 08: TARGET AUDIENCE (Animated List) */}
             {showAudience && (
               <section
                 className={`im-cell im-cell--audience im-cell--reveal${isAudienceEditing ? ' is-editing' : ' is-settled'}`}
@@ -603,7 +620,7 @@ export function IdeaMachinePage({
                 </section>
               )}
 
-              {/* RIGHT 05: MOOD */}
+              {/* RIGHT 05: MOOD (Chroma Grid + Custom Mood) */}
               {showMood && (
                 <section
                   className={`im-cell im-cell--mood im-cell--reveal${isMoodEditing ? ' is-editing' : ' is-settled'}`}
@@ -613,7 +630,7 @@ export function IdeaMachinePage({
                     <span id="board-mood-label" className="im-cell__label">
                       Mood
                     </span>
-                    {unlockedStep > 5 && form.mood !== null && !isMoodEditing && (
+                    {unlockedStep > 5 && moodValid && !isMoodEditing && (
                       <EditPencilButton
                         label="Edit mood"
                         onClick={() => setActiveSection('mood')}
@@ -623,15 +640,19 @@ export function IdeaMachinePage({
                   <MoodSelector
                     moods={MOOD_OPTIONS}
                     selectedMood={form.mood}
+                    customMood={form.customMood}
                     isActive={isMoodEditing}
                     onSelect={handleMoodSelect}
+                    onCustomMoodChange={(customMood) =>
+                      setForm((prev) => ({ ...prev, customMood }))
+                    }
                     onContinue={handleMoodContinue}
                     onRequestChange={() => setActiveSection('mood')}
                   />
                 </section>
               )}
 
-              {/* RIGHT 06: CREATIVE DIRECTION */}
+              {/* RIGHT 06: CREATIVE DIRECTION (Jelly Radio-inspired options) */}
               {showDirection && (
                 <section
                   className={`im-cell im-cell--direction im-cell--reveal${isDirectionEditing ? ' is-editing' : ' is-settled'}`}
@@ -670,7 +691,7 @@ export function IdeaMachinePage({
           ) : null}
         </div>
 
-        {/* FINAL GENERATION AREA */}
+        {/* FINAL 09: GENERATE CONTENT (Specular Button) */}
         {showGenerate && (
           <section className="im-final im-cell--reveal" aria-label="Generate content">
             <GenerateButton

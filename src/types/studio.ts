@@ -8,7 +8,11 @@ export type StudioModuleId = 'cover' | 'titles' | 'description' | 'hashtags';
 
 export type GenerationStatus = 'idle' | 'generating' | 'completed' | 'error';
 
-export type CoverSource = 'generated-placeholder' | 'video-frame' | 'custom-upload';
+export type CoverSource =
+  | 'generated-ai'
+  | 'generated-placeholder'
+  | 'video-frame'
+  | 'custom-upload';
 
 export type CoverAspect = '1:1' | '16:9' | '2:3';
 
@@ -106,3 +110,41 @@ export const COVER_FORMAT_COPY: Record<ProjectCategory, CoverFormatCopy> = {
     replaceLabel: 'Replace Poster'
   }
 };
+
+/**
+ * Deterministic fingerprint covering every brief field that influences AI generation.
+ * Used to detect when inputs actually changed after Edit Inputs without triggering
+ * redundant regeneration on unchanged visits or when opening saved projects.
+ */
+export function buildBriefSignature(brief: SubmittedProjectBrief): string {
+  return JSON.stringify({
+    category: brief.category,
+    projectName: brief.projectName.trim(),
+    creativeBrief: brief.creativeBrief.trim(),
+    genre: brief.genre.trim(),
+    mood: brief.mood.trim(),
+    targetAudience: brief.targetAudience.trim(),
+    isCustomAudience: brief.isCustomAudience,
+    creativeDirections: brief.creativeDirections.map((d) => d.trim()),
+    otherDirection: brief.otherDirection.trim(),
+    customInstructions: brief.customInstructions.trim()
+  });
+}
+
+/**
+ * Single source of truth for the currently active cover artwork across
+ * GenerationFlowCanvas, ReleaseCdStage, and ReleaseMetadata.
+ * Returns null when no cover is explicitly selected (`selectedId === null`).
+ */
+export function getSelectedCover(
+  workspace: StudioWorkspaceState
+): CoverVariation | null {
+  const { variations, videoFrames, customUpload, selectedId } = workspace.cover;
+  if (!selectedId) return null;
+  if (customUpload && customUpload.id === selectedId) return customUpload;
+  return (
+    videoFrames.find((f) => f.id === selectedId) ??
+    variations.find((v) => v.id === selectedId) ??
+    null
+  );
+}

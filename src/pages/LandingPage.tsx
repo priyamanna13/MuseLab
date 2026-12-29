@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import coverArtwork from '../assets/midnight-reverie-cover.jpg';
+import coverArtwork from '../assets/midnight-reverie-cover.webp';
 import logoAsset from '../assets/muselab-logo.png';
 import GiantCdScene, { type CdSceneState } from '../components/GiantCdScene/GiantCdScene';
+import GlobalNav from '../components/GlobalNav/GlobalNav';
 import { SAMPLE_SONG, WAVEFORM_BARS } from '../data/sampleSong';
 import './LandingPage.css';
 
@@ -11,6 +12,10 @@ gsap.registerPlugin(ScrollTrigger);
 
 export interface LandingPageProps {
   onStartCreating: () => void;
+  onNavigateStudioWorkspace?: () => void;
+  onNavigateSavedProjects?: () => void;
+  onNavigateProfile?: () => void;
+  onStartNewProject?: () => void;
 }
 
 interface TimelineMeta {
@@ -45,7 +50,13 @@ function computeCameraZ(baseZ: number, aspect: number): number {
  * whose concentric grooves, central MuseLab label, and rotating sectors
  * unfold the journey of "Midnight Reverie" by Elara.
  */
-export function LandingPage({ onStartCreating }: LandingPageProps) {
+export function LandingPage({
+  onStartCreating,
+  onNavigateStudioWorkspace,
+  onNavigateSavedProjects,
+  onNavigateProfile,
+  onStartNewProject
+}: LandingPageProps) {
   const wrapperRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
 
@@ -104,6 +115,24 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
     const y = st.start + (st.end - st.start) * p;
     window.scrollTo({ top: y, behavior: 'smooth' });
   }, []);
+
+  // Keep off-stage overlays out of keyboard tab order and screen-reader navigation.
+  useEffect(() => {
+    const stageRefs: Array<{ stop: number; el: HTMLElement | null }> = [
+      { stop: 1, el: stage01Ref.current },
+      { stop: 2, el: stage02Ref.current },
+      { stop: 3, el: stage03Ref.current },
+      { stop: 4, el: stage04Ref.current },
+      { stop: 5, el: stage05Ref.current },
+      { stop: 6, el: revealRef.current },
+      { stop: 7, el: ctaRef.current }
+    ];
+    for (const { stop, el } of stageRefs) {
+      if (!el) continue;
+      const isOffStage = activeStop !== stop;
+      el.inert = isOffStage;
+    }
+  }, [activeStop]);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -460,33 +489,21 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
   }, []);
 
   const currentMeta = TIMELINE_STOPS[activeStop];
+  void currentMeta;
 
   return (
     <div className="cd-exp" ref={wrapperRef}>
-      {/* Fixed minimal navigation chrome */}
-      <header className="cd-exp__header">
-        <button
-          type="button"
-          className="cd-exp__brand-btn"
-          onClick={() => jumpToProgress(0)}
-          aria-label="Back to opening"
-        >
-          <img
-            src={logoAsset}
-            alt="MuseLab"
-            width={723}
-            height={210}
-            className="cd-exp__header-logo"
-            draggable={false}
-          />
-        </button>
-
-        <div className="cd-exp__header-right">
-          <span className="cd-exp__stage-readout" aria-live="polite">
-            <span className="cd-exp__stage-num">{currentMeta.num}</span>
-            <span className="cd-exp__stage-sep">·</span>
-            <span>{currentMeta.label}</span>
-          </span>
+      {/* Shared Global Navigation */}
+      <GlobalNav
+        activeRoute="landing"
+        variant="overlay"
+        onNavigateLanding={() => jumpToProgress(0)}
+        onNavigateIdeaMachine={onStartCreating}
+        onNavigateStudioWorkspace={onNavigateStudioWorkspace}
+        onNavigateSavedProjects={onNavigateSavedProjects ?? onStartCreating}
+        onNavigateProfile={onNavigateProfile}
+        onStartNewProject={onStartNewProject}
+        contextualAction={
           <button
             type="button"
             className="cd-exp__top-cta"
@@ -494,8 +511,8 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
           >
             Start Creating
           </button>
-        </div>
-      </header>
+        }
+      />
 
       {/* Pinned full-viewport 3D stage */}
       <div className="cd-exp__stage" ref={stageRef}>
@@ -520,24 +537,15 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
         {/* Subtle radial edge vignette keeping #080808 cinematic depth */}
         <div className="cd-exp__vignette" aria-hidden="true" />
 
-        {/* OPENING OVERLAY */}
-        <div ref={openingRef} className="cd-exp__opening">
-          <p className="cd-exp__eyebrow">Circular Release Timeline</p>
-          <button
-            type="button"
-            className="cd-exp__scroll-cue"
-            onClick={() => jumpToProgress(TIMELINE_STOPS[1].scrollPos)}
-          >
-            <span>Scroll to explore the disc</span>
-            <span className="cd-exp__scroll-line" aria-hidden="true" />
-          </button>
-        </div>
+        {/* OPENING OVERLAY — quiet spacer keeping hero uncluttered */}
+        <div ref={openingRef} className="cd-exp__opening" aria-hidden="true" />
 
         {/* STAGE 00 — RECORD (Organic live audio recording waveform) */}
         <section
           ref={stage01Ref}
           className="cd-exp__overlay cd-exp__overlay--right"
           aria-label="00 — RECORD"
+          aria-hidden={activeStop !== 1}
         >
           <p className="cd-exp__kicker">
             <span className="cd-exp__rec-dot" aria-hidden="true" />
@@ -560,14 +568,6 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
             ))}
           </div>
 
-          <div className="cd-exp__tags">
-            {SAMPLE_SONG.moodTags.map((mood) => (
-              <span key={mood} className="cd-exp__tag">
-                {mood}
-              </span>
-            ))}
-          </div>
-
           <div className="cd-exp__meta-row">
             <span>
               <span className="cd-exp__ivory">{SAMPLE_SONG.title}</span> · {SAMPLE_SONG.artist}
@@ -583,11 +583,12 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
           ref={stage02Ref}
           className="cd-exp__overlay cd-exp__overlay--right"
           aria-label="01 — UPLOAD"
+          aria-hidden={activeStop !== 2}
         >
           <p className="cd-exp__kicker">01 — Upload</p>
           <h2 className="cd-exp__headline">Bring your sound in.</h2>
           <p className="cd-exp__copy">
-            Upload your track. Let MuseLab take it from here.
+            Attach your local track or footage for release packaging.
           </p>
 
           <div className="cd-exp__upload-box">
@@ -616,8 +617,8 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
 
             <p className="cd-exp__footnote">
               {uploadPct >= 99
-                ? 'Master uploaded and analysed — ready for release packaging.'
-                : 'Uploading master track and reading tempo, mood, and phrasing…'}
+                ? 'Sample preview ready — your real media stays local in this browser.'
+                : 'Previewing local media workflow for release packaging…'}
             </p>
           </div>
         </section>
@@ -627,6 +628,7 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
           ref={stage03Ref}
           className="cd-exp__overlay cd-exp__overlay--right cd-exp__overlay--wide"
           aria-label="02 — TITLE IDEAS"
+          aria-hidden={activeStop !== 3}
         >
           <p className="cd-exp__kicker">02 — Title Ideas</p>
           <h2 className="cd-exp__headline">Give your sound a name.</h2>
@@ -654,30 +656,25 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
                   <div
                     key={item.id}
                     className={`cd-exp__title-row${isSelected ? ' is-selected' : ''}`}
-                    onClick={() => setSelectedTitleId(item.id)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedTitleId(item.id);
-                      }
-                    }}
                   >
-                    <div className="cd-exp__title-row-head">
-                      <span>0{idx + 1} · {item.label}</span>
-                      <span>{item.fitScore}</span>
-                    </div>
-                    <p className="cd-exp__title-row-text">{item.text}</p>
+                    <button
+                      type="button"
+                      className="cd-exp__title-select"
+                      aria-pressed={isSelected}
+                      onClick={() => setSelectedTitleId(item.id)}
+                    >
+                      <span className="cd-exp__title-row-head">
+                        <span>0{idx + 1} · {item.label}</span>
+                        <span>{item.fitScore}</span>
+                      </span>
+                      <span className="cd-exp__title-row-text">{item.text}</span>
+                    </button>
                     <div className="cd-exp__title-row-foot">
                       <span className="cd-exp__footnote">{item.note}</span>
                       <button
                         type="button"
                         className="cd-exp__copy-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleCopy(copyKey, item.text);
-                        }}
+                        onClick={() => void handleCopy(copyKey, item.text)}
                       >
                         {copiedKey === copyKey ? 'Copied' : 'Copy'}
                       </button>
@@ -685,6 +682,9 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
                   </div>
                 );
               })}
+              <p className="cd-exp__footnote cd-exp__titles-disclosure">
+                Fictional preview — sample titles and fit percentages are illustrative.
+              </p>
             </div>
           </div>
         </section>
@@ -694,6 +694,7 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
           ref={stage04Ref}
           className="cd-exp__overlay cd-exp__overlay--right"
           aria-label="03 — DESCRIPTION"
+          aria-hidden={activeStop !== 4}
         >
           <p className="cd-exp__kicker">03 — Description</p>
           <h2 className="cd-exp__headline">Tell the story behind your sound.</h2>
@@ -728,6 +729,7 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
           ref={stage05Ref}
           className="cd-exp__overlay cd-exp__overlay--right"
           aria-label="04 — HASHTAGS"
+          aria-hidden={activeStop !== 5}
         >
           <p className="cd-exp__kicker">04 — Hashtags</p>
           <h2 className="cd-exp__headline">Make your music easier to find.</h2>
@@ -770,6 +772,7 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
           ref={revealRef}
           className="cd-exp__reveal-cap"
           aria-label="Final album cover reveal"
+          aria-hidden={activeStop !== 6}
         >
           <p className="cd-exp__eyebrow">Release Complete</p>
           <h2 className="cd-exp__reveal-title">{SAMPLE_SONG.title}</h2>
@@ -779,7 +782,12 @@ export function LandingPage({ onStartCreating }: LandingPageProps) {
         </section>
 
         {/* FINAL CTA */}
-        <section ref={ctaRef} className="cd-exp__cta" aria-label="Start creating">
+        <section
+          ref={ctaRef}
+          className="cd-exp__cta"
+          aria-label="Start creating"
+          aria-hidden={activeStop !== 7}
+        >
           <h2 className="cd-exp__cta-headline">Your song. Release-ready.</h2>
           <p className="cd-exp__cta-sub">
             Turn your creative ideas into YouTube-ready content with MuseLab.

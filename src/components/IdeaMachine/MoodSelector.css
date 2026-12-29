@@ -202,10 +202,10 @@
 
 .im-mood-tile__tone {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 9px;
-  letter-spacing: 0.12em;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: rgba(232, 227, 217, 0.62);
+  color: rgba(232, 227, 217, 0.72);
 }
 
 .im-mood-tile__border {
@@ -304,25 +304,176 @@
 
 .im-mood__settled-tone {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.76);
+}
+
+.im-mood-tile--custom {
+  background: rgba(244, 239, 230, 0.03);
+}
+
+.im-mood__settled--custom {
+  background:
+    radial-gradient(
+      140% 100% at 15% 0%,
+      rgba(200, 184, 154, 0.09) 0%,
+      transparent 60%
+    ),
+    #11100f;
+}
+
+.im-mood-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.im-mood-custom__label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: rgba(232, 227, 217, 0.72);
 }
 
+.im-mood-custom__input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 227, 217, 0.24);
+  background: rgba(244, 239, 230, 0.04);
+  color: #f4efe6;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.im-mood-custom__input:focus {
+  outline: none;
+  border-color: #f4efe6;
+}
+
 @media (max-width: 640px) {
+  .im-mood__wrapper,
+  .im-mood__confirm,
+  .im-mood__grid-clip {
+    width: 100%;
+    min-width: 0;
+  }
+
   .im-mood__grid {
+    width: 100%;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
   .im-mood-tile {
-    height: 120px;
+    width: 100%;
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    min-height: 118px;
+  }
+
+  .im-mood-tile__content {
+    padding: 12px 13px;
+    gap: 2px;
+  }
+
+  .im-mood-tile__label {
+    font-size: 14.5px;
+  }
+
+  .im-mood-tile__tone {
+    font-size: 10.5px;
+  }
+
+  /* Genuine touch-friendly Chroma Grid effect on mobile:
+     Noticeable monochrome-to-chroma radial reveal at rest, tracking touch/tap smoothly */
+  .im-mood-tile {
+    --mx: 76%;
+    --my: 24%;
+    --mo: 0.72;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .im-mood-tile__img--base {
+    filter: grayscale(0.96) contrast(1.08) brightness(0.46);
   }
 
   .im-mood-tile__img--chroma {
-    opacity: 0.55;
+    filter: saturate(1.26) brightness(1.02) contrast(1.04);
+    opacity: 0.96;
+    -webkit-mask-image: radial-gradient(
+      145px circle at var(--mx) var(--my),
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.76) 44%,
+      rgba(0, 0, 0, 0.14) 84%,
+      transparent 100%
+    );
+    mask-image: radial-gradient(
+      145px circle at var(--mx) var(--my),
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.76) 44%,
+      rgba(0, 0, 0, 0.14) 84%,
+      transparent 100%
+    );
+    transition: opacity 220ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .im-mood-tile.is-pressed .im-mood-tile__img--chroma,
+  .im-mood-tile:active .im-mood-tile__img--chroma,
+  .im-mood-tile.is-selected .im-mood-tile__img--chroma {
+    opacity: 1;
     -webkit-mask-image: none;
     mask-image: none;
+  }
+
+  .im-mood-tile__tint {
+    opacity: calc(0.32 + var(--mo) * 0.24);
+  }
+
+  .im-mood-tile.is-pressed .im-mood-tile__tint,
+  .im-mood-tile:active .im-mood-tile__tint {
+    opacity: 0.62;
+  }
+
+  .im-mood-tile__spotlight {
+    opacity: 0.55;
+    background: radial-gradient(
+      150px circle at var(--mx) var(--my),
+      rgba(244, 239, 230, 0.22) 0%,
+      transparent 68%
+    );
+  }
+
+  .im-mood-tile.is-pressed .im-mood-tile__spotlight,
+  .im-mood-tile:active .im-mood-tile__spotlight {
+    opacity: 1;
+  }
+
+  .im-mood-tile__border {
+    border-color: rgba(232, 227, 217, 0.22);
+    box-shadow: inset 0 1px 0 rgba(244, 239, 230, 0.12);
+  }
+
+  .im-mood-tile.is-pressed .im-mood-tile__border,
+  .im-mood-tile:active .im-mood-tile__border {
+    border-color: rgba(244, 239, 230, 0.78);
+    box-shadow: inset 0 0 0 1px rgba(244, 239, 230, 0.36);
+  }
+
+  .im-mood__settled {
+    height: 152px;
+  }
+
+  .im-mood__actions .im-continue-btn,
+  .im-mood__actions .im-text-action {
+    min-height: 44px;
   }
 }
 

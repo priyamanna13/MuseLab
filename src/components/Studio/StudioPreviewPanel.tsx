@@ -235,7 +235,10 @@ export function StudioPreviewPanel({
               ? 'Custom Upload'
               : selectedCover.source === 'video-frame'
                 ? 'Video Frame'
-                : 'Placeholder Variation'}
+                : selectedCover.source === 'generated-ai' &&
+                    !selectedCover.isPlaceholder
+                  ? 'AI Generated'
+                  : 'Placeholder Variation'}
           </span>
         )}
       </footer>

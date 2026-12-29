@@ -86,17 +86,28 @@ export function StudioWorkflowCanvas({
   const formatCopy = COVER_FORMAT_COPY[brief.category];
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewVideoRef = useRef<HTMLVideoElement>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [editingTitleId, setEditingTitleId] = useState<string | null>(null);
   const [showFramePicker, setShowFramePicker] = useState(false);
   const [frameTime, setFrameTime] = useState<number>(0);
+  const [detectedDuration, setDetectedDuration] = useState<number | null>(null);
+  const [isVideoReady, setIsVideoReady] = useState(false);
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false);
+  const [isVideoMuted, setIsVideoMuted] = useState(true);
+  const [videoLoadError, setVideoLoadError] = useState<string | null>(null);
   const [isCapturingFrame, setIsCapturingFrame] = useState(false);
   const [frameError, setFrameError] = useState<string | null>(null);
 
+  const videoUrl =
+    mediaAsset?.kind === 'video' ? mediaAsset.objectUrl ?? null : null;
+
   const videoDuration =
-    mediaAsset?.kind === 'video' && mediaAsset.durationSeconds
-      ? Math.max(1, Math.floor(mediaAsset.durationSeconds))
-      : 60;
+    detectedDuration && detectedDuration > 0
+      ? detectedDuration
+      : mediaAsset?.kind === 'video' && mediaAsset.durationSeconds
+        ? Math.max(0.1, mediaAsset.durationSeconds)
+        : 0;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -111,12 +122,46 @@ export function StudioWorkflowCanvas({
     onUploadCustomCover(file);
   };
 
+  const handleToggleVideoPlay = async () => {
+    const video = previewVideoRef.current;
+    if (!video || !isVideoReady || videoLoadError) return;
+    if (video.paused) {
+      try {
+        await video.play();
+      } catch {
+        setVideoLoadError('Playback could not start for this video file.');
+      }
+    } else {
+      video.pause();
+    }
+  };
+
+  const handleSeekPreview = (nextTime: number) => {
+    const clamped = videoDuration > 0 ? Math.max(0, Math.min(nextTime, videoDuration)) : 0;
+    setFrameTime(clamped);
+    const video = previewVideoRef.current;
+    if (video && Number.isFinite(clamped)) {
+      try {
+        video.currentTime = clamped;
+      } catch {
+        // Ignore seek errors before media metadata settles
+      }
+    }
+  };
+
   const handleCaptureFrame = async () => {
-    if (!mediaAsset?.objectUrl || mediaAsset.kind !== 'video') return;
+    if (!videoUrl || mediaAsset?.kind !== 'video') return;
+    const video = previewVideoRef.current;
+    if (video && !video.paused) {
+      video.pause();
+    }
+    const targetTime =
+      video && Number.isFinite(video.currentTime) ? video.currentTime : frameTime;
+    setFrameTime(targetTime);
     setFrameError(null);
     setIsCapturingFrame(true);
     try {
-      await onCaptureVideoFrame(frameTime);
+      await onCaptureVideoFrame(targetTime);
     } catch (err) {
       setFrameError(
         err instanceof Error ? err.message : 'Unable to capture frame from video.'
@@ -314,27 +359,140 @@ export function StudioWorkflowCanvas({
 
             {/* Video frame picker drawer */}
             {formatCopy.supportsFrameExtract && showFramePicker && (
-              <div className="pl-frame-drawer">
-                {mediaAsset?.kind === 'video' ? (
+              <div className="pl-frame-drawer" aria-label="Video frame selector">
+                {mediaAsset?.kind === 'video' && videoUrl ? (
                   <>
+                    <div className="pl-frame-preview">
+                      <video
+                        key={videoUrl}
+                        ref={previewVideoRef}
+                        src={videoUrl}
+                        muted={isVideoMuted}
+                        playsInline
+                        preload="metadata"
+                        className="pl-frame-video"
+                        onClick={() => void handleToggleVideoPlay()}
+                        onLoadStart={() => {
+                          setIsVideoReady(false);
+                          setIsVideoPlaying(false);
+                          setDetectedDuration(null);
+                          setVideoLoadError(null);
+                          setFrameError(null);
+                        }}
+                        onLoadedMetadata={(e) => {
+                          const d = e.currentTarget.duration;
+                          if (Number.isFinite(d) && d > 0) {
+                            setDetectedDuration(d);
+                          }
+                          setVideoLoadError(null);
+                          setIsVideoReady(true);
+                          if (frameTime > 0 && Number.isFinite(frameTime)) {
+                            const maxT = Number.isFinite(d) && d > 0 ? d : frameTime;
+                            e.currentTarget.currentTime = Math.min(frameTime, maxT);
+                          }
+                        }}
+                        onLoadedData={() => {
+                          setVideoLoadError(null);
+                          setIsVideoReady(true);
+                        }}
+                        onCanPlay={() => {
+                          setIsVideoReady(true);
+                        }}
+                        onTimeUpdate={(e) => {
+                          setFrameTime(e.currentTarget.currentTime);
+                        }}
+                        onPlay={() => setIsVideoPlaying(true)}
+                        onPause={() => setIsVideoPlaying(false)}
+                        onEnded={() => setIsVideoPlaying(false)}
+                        onError={() => {
+                          setIsVideoReady(false);
+                          setIsVideoPlaying(false);
+                          setVideoLoadError(
+                            'Unable to preview this video format in your browser. Try MP4 (H.264) or WebM.'
+                          );
+                        }}
+                      />
+
+                      {!isVideoReady && !videoLoadError && (
+                        <div className="pl-frame-overlay" role="status" aria-live="polite">
+                          Loading video preview…
+                        </div>
+                      )}
+
+                      {videoLoadError && (
+                        <div className="pl-frame-overlay is-error" role="alert">
+                          {videoLoadError}
+                        </div>
+                      )}
+                    </div>
+
                     <div className="pl-frame-drawer__row">
+                      <button
+                        type="button"
+                        className="pl-frame-icon-btn"
+                        disabled={!isVideoReady || Boolean(videoLoadError)}
+                        aria-label={isVideoPlaying ? 'Pause video' : 'Play video'}
+                        title={isVideoPlaying ? 'Pause' : 'Play'}
+                        onClick={() => void handleToggleVideoPlay()}
+                      >
+                        {isVideoPlaying ? (
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                            <rect x="2" y="1.5" width="3" height="9" rx="0.7" />
+                            <rect x="7" y="1.5" width="3" height="9" rx="0.7" />
+                          </svg>
+                        ) : (
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+                            <path d="M2.5 1.8a.5.5 0 0 1 .76-.43l6.8 4.2a.5.5 0 0 1 0 .86l-6.8 4.2a.5.5 0 0 1-.76-.43V1.8Z" />
+                          </svg>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        className="pl-frame-icon-btn"
+                        disabled={!isVideoReady || Boolean(videoLoadError)}
+                        aria-label={isVideoMuted ? 'Unmute video' : 'Mute video'}
+                        title={isVideoMuted ? 'Unmute' : 'Mute'}
+                        onClick={() => setIsVideoMuted((prev) => !prev)}
+                      >
+                        {isVideoMuted ? (
+                          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M8 3.2 4.6 6H2v4h2.6L8 12.8V3.2Z" />
+                            <path d="m11 6 3.5 4m0-4L11 10" />
+                          </svg>
+                        ) : (
+                          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <path d="M8 3.2 4.6 6H2v4h2.6L8 12.8V3.2Z" />
+                            <path d="M10.8 5.6a3.4 3.4 0 0 1 0 4.8" />
+                            <path d="M12.7 3.8a6 6 0 0 1 0 8.4" />
+                          </svg>
+                        )}
+                      </button>
+
                       <input
                         type="range"
                         min={0}
-                        max={videoDuration}
-                        step={0.5}
-                        value={Math.min(frameTime, videoDuration)}
-                        onChange={(e) => setFrameTime(Number(e.target.value))}
-                        aria-label="Select video timestamp"
+                        max={videoDuration > 0 ? videoDuration : 0}
+                        step={0.1}
+                        disabled={!isVideoReady || Boolean(videoLoadError) || videoDuration <= 0}
+                        value={
+                          videoDuration > 0 ? Math.min(frameTime, videoDuration) : 0
+                        }
+                        onChange={(e) => handleSeekPreview(Number(e.target.value))}
+                        aria-label="Seek video timeline"
                         className="pl-frame-slider"
                       />
+
                       <span className="pl-frame-time">
-                        {formatDuration(frameTime)}
+                        {formatDuration(frameTime)} / {formatDuration(videoDuration)}
                       </span>
+
                       <button
                         type="button"
                         className="pl-alt-btn"
-                        disabled={isCapturingFrame}
+                        disabled={
+                          isCapturingFrame || !isVideoReady || Boolean(videoLoadError)
+                        }
                         onClick={handleCaptureFrame}
                       >
                         {isCapturingFrame ? 'Capturing…' : 'Use Frame'}
@@ -347,7 +505,7 @@ export function StudioWorkflowCanvas({
                   </p>
                 )}
 
-                {frameError && <p className="pl-inline-error">{frameError}</p>}
+                {frameError && <p className="pl-inline-error" role="alert">{frameError}</p>}
 
                 {cover.videoFrames.length > 0 && (
                   <div className="pl-frame-list">
@@ -364,6 +522,16 @@ export function StudioWorkflowCanvas({
                             onClick={() => {
                               onSelectModule('cover');
                               onSelectCover(frame.id);
+                              const video = previewVideoRef.current;
+                              if (video && !video.paused) {
+                                video.pause();
+                              }
+                              if (
+                                typeof frame.frameTimeSeconds === 'number' &&
+                                Number.isFinite(frame.frameTimeSeconds)
+                              ) {
+                                handleSeekPreview(frame.frameTimeSeconds);
+                              }
                             }}
                           >
                             {frame.imageUrl && <img src={frame.imageUrl} alt={frame.label} />}

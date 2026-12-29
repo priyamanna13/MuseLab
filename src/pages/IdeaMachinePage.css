@@ -93,12 +93,12 @@
 
 .im-nav__link {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  letter-spacing: 0.16em;
+  font-size: 11px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(244, 239, 230, 0.78);
+  color: rgba(244, 239, 230, 0.84);
   background: rgba(244, 239, 230, 0.03);
-  border: 1px solid rgba(232, 227, 217, 0.2);
+  border: 1px solid rgba(232, 227, 217, 0.22);
   border-radius: 999px;
   padding: 7px 14px;
   cursor: pointer;
@@ -292,10 +292,10 @@
 
 .im-cell__label {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 10px;
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(232, 227, 217, 0.46);
+  color: rgba(232, 227, 217, 0.66);
   transition: color 220ms ease;
 }
 
@@ -340,6 +340,8 @@
 
 /* Subtle horizontal divider + Generate Content bar beneath both columns */
 .im-final {
+  display: block;
+  width: 100%;
   margin-top: 32px;
   padding-top: 24px;
   border-top: 1px solid rgba(232, 227, 217, 0.14);
@@ -347,6 +349,7 @@
 
 /* Override GenerateButton spacing so final area feels taut & intentional */
 .im-final .im-gen {
+  width: 100%;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
@@ -356,6 +359,10 @@
 
 .im-final .im-gen__title {
   font-size: clamp(22px, 2.2vw, 30px);
+}
+
+.im-final .im-gen__actions {
+  flex-shrink: 0;
 }
 
 .im-final .im-specular-btn {
@@ -497,7 +504,14 @@
   .im-board.is-two-col {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 24px;
+  }
+
+  .im-board.is-upload-stage .im-cell,
+  .im-board.is-two-col .im-cell {
+    width: 100%;
+    min-width: 0;
   }
 
   .im-col {
@@ -508,14 +522,23 @@
   .im-cell--media     { order: 2; }
   .im-cell--name      { order: 3; }
   .im-cell--brief     { order: 4; }
-  .im-cell--genre     { order: 5; }
-  .im-cell--mood      { order: 6; }
-  .im-cell--audience  { order: 7; }
-  .im-cell--direction { order: 8; }
+  .im-cell--mood      { order: 5; }
+  .im-cell--direction { order: 6; }
+  .im-cell--genre     { order: 7; }
+  .im-cell--audience  { order: 8; }
 
   .im-final .im-gen {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
+  }
+
+  .im-final .im-gen__actions {
+    width: 100%;
+  }
+
+  .im-final .im-specular-btn {
+    width: 100%;
+    padding: 16px 24px;
   }
 
   .im-nav__progress {

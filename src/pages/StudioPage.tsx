@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import MuseLabLogo from '../components/MuseLabLogo/MuseLabLogo';
+import GlobalNav from '../components/GlobalNav/GlobalNav';
+import GenerationFlowCanvas from '../components/Studio/GenerationFlowCanvas';
 import ProjectAssetsSidebar from '../components/Studio/ProjectAssetsSidebar';
-import StudioWorkflowCanvas from '../components/Studio/StudioWorkflowCanvas';
+import ReleaseCdStage from '../components/Studio/ReleaseCdStage';
+import ReleaseMetadata from '../components/Studio/ReleaseMetadata';
 import {
   extractVideoFrame,
-  placeholderStudioGenerationService,
+  geminiStudioGenerationService,
   type StudioGenerationService
 } from '../services/studioGenerationService';
 import type {
@@ -13,19 +15,23 @@ import type {
   StudioProjectContext,
   StudioWorkspaceState
 } from '../types/studio';
-import { COVER_FORMAT_COPY } from '../types/studio';
+import { buildBriefSignature, COVER_FORMAT_COPY } from '../types/studio';
 import './StudioPage.css';
 
 export interface StudioPageProps {
   project: StudioProjectContext | null;
   workspace: StudioWorkspaceState;
   savedProjectId: string | null;
+  lastGeneratedBriefKey: string | null;
+  onGeneratedBriefKeyChange: (key: string | null) => void;
   isSavingProject: boolean;
   onSaveProject: () => Promise<void>;
   onWorkspaceChange: React.Dispatch<React.SetStateAction<StudioWorkspaceState>>;
   onNavigateLanding: () => void;
   onNavigateSavedProjects: () => void;
+  onNavigateProfile?: () => void;
   onBackToIdeaMachine: () => void;
+  onStartNewProject?: () => void;
   generationService?: StudioGenerationService;
 }
 
@@ -33,18 +39,31 @@ export function StudioPage({
   project,
   workspace,
   savedProjectId,
+  lastGeneratedBriefKey,
+  onGeneratedBriefKeyChange,
   isSavingProject,
   onSaveProject,
   onWorkspaceChange,
   onNavigateLanding,
   onNavigateSavedProjects,
+  onNavigateProfile,
   onBackToIdeaMachine,
-  generationService = placeholderStudioGenerationService
+  onStartNewProject,
+  generationService = geminiStudioGenerationService
 }: StudioPageProps) {
   const [toast, setToast] = useState<string | null>(null);
-  const [mobilePanel, setMobilePanel] = useState<'pipeline' | 'assets'>('pipeline');
+  const [isBriefDrawerOpen, setIsBriefDrawerOpen] = useState(false);
+  const briefTriggerRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const workflowSectionRef = useRef<HTMLDivElement>(null);
   const toastTimerRef = useRef<number | null>(null);
   const autoStartedSignatureRef = useRef<string | null>(null);
+  const inFlightRef = useRef({
+    cover: false,
+    titles: false,
+    description: false,
+    hashtags: false
+  });
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -63,6 +82,76 @@ export function StudioPage({
       }
     };
   }, []);
+
+  const closeBriefDrawer = useCallback(() => {
+    setIsBriefDrawerOpen(false);
+    window.setTimeout(() => {
+      briefTriggerRef.current?.focus({ preventScroll: true });
+    }, 0);
+  }, []);
+
+  useEffect(() => {
+    if (!isBriefDrawerOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const drawer = drawerRef.current;
+    const focusables = drawer
+      ? Array.from(
+          drawer.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), video, audio, [tabindex]:not([tabindex="-1"])'
+          )
+        )
+      : [];
+    focusables[0]?.focus({ preventScroll: true });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeBriefDrawer();
+        return;
+      }
+      if (e.key === 'Tab' && focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isBriefDrawerOpen, closeBriefDrawer]);
+
+  const handleJumpToCoverControls = useCallback(() => {
+    const el =
+      document.getElementById('rm-cover-heading')?.closest('section') ??
+      document.getElementById('rm-cover-heading') ??
+      workflowSectionRef.current;
+    if (!el) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  }, []);
+
+  const handleSaveWithFeedback = useCallback(async () => {
+    const isUpdate = Boolean(savedProjectId);
+    try {
+      await onSaveProject();
+      showToast(isUpdate ? 'Project updated' : 'Project saved');
+    } catch {
+      showToast('Could not save project');
+    }
+  }, [onSaveProject, savedProjectId, showToast]);
 
   const handleSelectModule = useCallback(
     (moduleId: StudioModuleId) => {
@@ -87,35 +176,82 @@ export function StudioPage({
   );
 
   const handleGenerateCover = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      if (!project) return;
-      onWorkspaceChange((prev) => ({
-        ...prev,
-        cover: { ...prev.cover, status: 'generating', error: null }
-      }));
+    async (opts?: { silent?: boolean; resetOutputs?: boolean; count?: 1 | 3 }) => {
+      if (!project || inFlightRef.current.cover) return;
+      inFlightRef.current.cover = true;
+      const requestedCount = opts?.count === 3 ? 3 : 1;
+      onWorkspaceChange((prev) => {
+        const hasUserSelection =
+          prev.cover.selectedId &&
+          (prev.cover.customUpload?.id === prev.cover.selectedId ||
+            prev.cover.videoFrames.some((f) => f.id === prev.cover.selectedId));
+        return {
+          ...prev,
+          cover: {
+            ...prev.cover,
+            status: 'generating',
+            error: null,
+            variations: opts?.resetOutputs ? [] : prev.cover.variations,
+            selectedId:
+              opts?.resetOutputs && !hasUserSelection ? null : prev.cover.selectedId
+          }
+        };
+      });
 
       try {
-        const variations = await generationService.generateCoverVariations(project);
+        const incoming = await generationService.generateCoverVariations(project, {
+          count: requestedCount
+        });
         onWorkspaceChange((prev) => {
-          // Do NOT force a generated variation to become the final cover.
-          // Preserve explicit user selection (custom upload / video frame / prior pick) if still present.
-          const stillValid =
-            prev.cover.selectedId &&
+          const existing = opts?.resetOutputs ? [] : prev.cover.variations;
+          const existingIds = new Set(existing.map((v) => v.id));
+          const stamp = Date.now();
+          const appended = incoming.map((v, idx) => {
+            const nextNumber = existing.length + idx + 1;
+            const uniqueId = existingIds.has(v.id)
+              ? `${v.id}-${stamp}-${idx + 1}`
+              : v.id;
+            return {
+              ...v,
+              id: uniqueId,
+              label:
+                existing.length === 0 && incoming.length === 1
+                  ? v.label
+                  : `AI Cover ${nextNumber}`
+            };
+          });
+          const mergedVariations = [...existing, ...appended];
+
+          // Preserve ANY existing valid selection (custom upload, video frame, OR original AI cover).
+          const hasValidSelection =
+            prev.cover.selectedId !== null &&
             (prev.cover.customUpload?.id === prev.cover.selectedId ||
-              prev.cover.videoFrames.some((f) => f.id === prev.cover.selectedId));
+              prev.cover.videoFrames.some((f) => f.id === prev.cover.selectedId) ||
+              mergedVariations.some((v) => v.id === prev.cover.selectedId));
+          const firstRealVariation = mergedVariations.find(
+            (v) => !v.isPlaceholder && Boolean(v.imageUrl)
+          );
           return {
             ...prev,
             cover: {
               ...prev.cover,
               status: 'completed',
               error: null,
-              variations,
-              selectedId: stillValid ? prev.cover.selectedId : null,
+              variations: mergedVariations,
+              selectedId: hasValidSelection
+                ? prev.cover.selectedId
+                : (firstRealVariation?.id ?? null),
               lastUpdatedAt: new Date().toISOString()
             }
           };
         });
-        if (!opts?.silent) showToast('Cover variations updated');
+        if (!opts?.silent) {
+          showToast(
+            requestedCount === 3
+              ? '3 more variations added'
+              : 'Cover artwork ready'
+          );
+        }
       } catch (err) {
         onWorkspaceChange((prev) => ({
           ...prev,
@@ -125,6 +261,8 @@ export function StudioPage({
             error: err instanceof Error ? err.message : 'Cover generation failed.'
           }
         }));
+      } finally {
+        inFlightRef.current.cover = false;
       }
     },
     [generationService, onWorkspaceChange, project, showToast]
@@ -165,6 +303,8 @@ export function StudioPage({
           ...prev,
           cover: {
             ...prev.cover,
+            status: 'completed',
+            error: null,
             customUpload: customItem,
             selectedId: customItem.id,
             lastUpdatedAt: new Date().toISOString()
@@ -217,6 +357,8 @@ export function StudioPage({
         ...prev,
         cover: {
           ...prev.cover,
+          status: 'completed',
+          error: null,
           videoFrames: [frame, ...prev.cover.videoFrames].slice(0, 8),
           selectedId: frame.id,
           lastUpdatedAt: new Date().toISOString()
@@ -248,11 +390,19 @@ export function StudioPage({
   );
 
   const handleGenerateTitles = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      if (!project) return;
+    async (opts?: { silent?: boolean; resetOutputs?: boolean }) => {
+      if (!project || inFlightRef.current.titles) return;
+      inFlightRef.current.titles = true;
       onWorkspaceChange((prev) => ({
         ...prev,
-        titles: { ...prev.titles, status: 'generating', error: null }
+        titles: {
+          ...prev.titles,
+          status: 'generating',
+          error: null,
+          items: opts?.resetOutputs ? [] : prev.titles.items,
+          selectedId: opts?.resetOutputs ? null : prev.titles.selectedId,
+          regeneratingItemId: opts?.resetOutputs ? null : prev.titles.regeneratingItemId
+        }
       }));
 
       try {
@@ -278,6 +428,8 @@ export function StudioPage({
             error: err instanceof Error ? err.message : 'Title generation failed.'
           }
         }));
+      } finally {
+        inFlightRef.current.titles = false;
       }
     },
     [generationService, onWorkspaceChange, project, showToast]
@@ -304,12 +456,14 @@ export function StudioPage({
           }
         }));
         showToast(`Title ${index + 1} regenerated`);
-      } catch {
+      } catch (err) {
         onWorkspaceChange((prev) => ({
           ...prev,
           titles: { ...prev.titles, regeneratingItemId: null }
         }));
-        showToast('Could not regenerate title');
+        showToast(
+          err instanceof Error ? err.message : 'Could not regenerate title'
+        );
       }
     },
     [generationService, onWorkspaceChange, project, showToast]
@@ -343,11 +497,18 @@ export function StudioPage({
   );
 
   const handleGenerateDescription = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      if (!project) return;
+    async (opts?: { silent?: boolean; resetOutputs?: boolean }) => {
+      if (!project || inFlightRef.current.description) return;
+      inFlightRef.current.description = true;
       onWorkspaceChange((prev) => ({
         ...prev,
-        description: { ...prev.description, status: 'generating', error: null }
+        description: {
+          ...prev.description,
+          status: 'generating',
+          error: null,
+          value: opts?.resetOutputs ? '' : prev.description.value,
+          isPlaceholder: opts?.resetOutputs ? false : prev.description.isPlaceholder
+        }
       }));
       try {
         const value = await generationService.generateDescription(project);
@@ -357,7 +518,7 @@ export function StudioPage({
             status: 'completed',
             error: null,
             value,
-            isPlaceholder: true,
+            isPlaceholder: generationService.isPlaceholderMode,
             lastUpdatedAt: new Date().toISOString()
           }
         }));
@@ -371,6 +532,8 @@ export function StudioPage({
             error: err instanceof Error ? err.message : 'Description generation failed.'
           }
         }));
+      } finally {
+        inFlightRef.current.description = false;
       }
     },
     [generationService, onWorkspaceChange, project, showToast]
@@ -393,11 +556,18 @@ export function StudioPage({
   );
 
   const handleGenerateHashtags = useCallback(
-    async (opts?: { silent?: boolean }) => {
-      if (!project) return;
+    async (opts?: { silent?: boolean; resetOutputs?: boolean }) => {
+      if (!project || inFlightRef.current.hashtags) return;
+      inFlightRef.current.hashtags = true;
       onWorkspaceChange((prev) => ({
         ...prev,
-        hashtags: { ...prev.hashtags, status: 'generating', error: null }
+        hashtags: {
+          ...prev.hashtags,
+          status: 'generating',
+          error: null,
+          value: opts?.resetOutputs ? '' : prev.hashtags.value,
+          isPlaceholder: opts?.resetOutputs ? false : prev.hashtags.isPlaceholder
+        }
       }));
       try {
         const value = await generationService.generateHashtags(project);
@@ -407,7 +577,7 @@ export function StudioPage({
             status: 'completed',
             error: null,
             value,
-            isPlaceholder: true,
+            isPlaceholder: generationService.isPlaceholderMode,
             lastUpdatedAt: new Date().toISOString()
           }
         }));
@@ -421,6 +591,8 @@ export function StudioPage({
             error: err instanceof Error ? err.message : 'Hashtags generation failed.'
           }
         }));
+      } finally {
+        inFlightRef.current.hashtags = false;
       }
     },
     [generationService, onWorkspaceChange, project, showToast]
@@ -442,64 +614,54 @@ export function StudioPage({
     [onWorkspaceChange]
   );
 
-  // Automatic independent generation on project entry (deduplicated per project submission)
-  const projectSignature = project
-    ? `${project.brief.submittedAt}::${project.brief.projectName}::${project.brief.category}`
-    : null;
+  // Automatic independent generation on project entry or whenever brief inputs change.
+  // Saved projects and unchanged Edit Inputs round-trips preserve existing outputs.
+  const currentBriefKey = project ? buildBriefSignature(project.brief) : null;
 
   useEffect(() => {
-    if (!project || !projectSignature) return;
-    if (autoStartedSignatureRef.current === projectSignature) return;
+    if (!project || !currentBriefKey) return;
+    if (lastGeneratedBriefKey === currentBriefKey) return;
+    if (autoStartedSignatureRef.current === currentBriefKey) return;
 
-    const alreadyInitialized =
-      workspace.cover.variations.length > 0 ||
-      workspace.titles.items.length > 0 ||
-      workspace.description.value.length > 0 ||
-      workspace.hashtags.value.length > 0;
-
-    // Avoid re-running if returning to an already-populated Studio session for the same brief
-    if (alreadyInitialized) {
-      autoStartedSignatureRef.current = projectSignature;
-      return;
-    }
+    const isBriefChange = lastGeneratedBriefKey !== null;
 
     const timer = window.setTimeout(() => {
-      if (autoStartedSignatureRef.current === projectSignature) return;
-      autoStartedSignatureRef.current = projectSignature;
-      void handleGenerateCover({ silent: true });
-      void handleGenerateTitles({ silent: true });
-      void handleGenerateDescription({ silent: true });
-      void handleGenerateHashtags({ silent: true });
+      if (autoStartedSignatureRef.current === currentBriefKey) return;
+      autoStartedSignatureRef.current = currentBriefKey;
+      onGeneratedBriefKeyChange(currentBriefKey);
+      void handleGenerateCover({ silent: true, resetOutputs: isBriefChange });
+      void handleGenerateTitles({ silent: true, resetOutputs: isBriefChange });
+      void handleGenerateDescription({ silent: true, resetOutputs: isBriefChange });
+      void handleGenerateHashtags({ silent: true, resetOutputs: isBriefChange });
+      if (isBriefChange) {
+        showToast('Brief updated — regenerating outputs');
+      }
     }, 0);
 
     return () => window.clearTimeout(timer);
   }, [
     project,
-    projectSignature,
-    workspace.cover.variations.length,
-    workspace.titles.items.length,
-    workspace.description.value.length,
-    workspace.hashtags.value.length,
+    currentBriefKey,
+    lastGeneratedBriefKey,
+    onGeneratedBriefKeyChange,
     handleGenerateCover,
     handleGenerateTitles,
     handleGenerateDescription,
-    handleGenerateHashtags
+    handleGenerateHashtags,
+    showToast
   ]);
 
   if (!project) {
     return (
       <main className="studio-empty" aria-label="MuseLab Studio empty state">
-        <header className="studio-header">
-          <button
-            type="button"
-            className="studio-header__logo-btn"
-            onClick={onNavigateLanding}
-            aria-label="Return to MuseLab landing page"
-          >
-            <MuseLabLogo className="studio-header__logo" />
-          </button>
-          <span className="studio-header__badge">Studio</span>
-        </header>
+        <GlobalNav
+          activeRoute="studio"
+          onNavigateLanding={onNavigateLanding}
+          onNavigateIdeaMachine={onBackToIdeaMachine}
+          onNavigateSavedProjects={onNavigateSavedProjects}
+          onNavigateProfile={onNavigateProfile}
+          onStartNewProject={onStartNewProject}
+        />
 
         <section className="studio-empty__body">
           <p className="studio-empty__eyebrow">MuseLab Studio</p>
@@ -522,50 +684,20 @@ export function StudioPage({
 
   return (
     <div className="studio-shell" aria-label="MuseLab Studio workspace">
-      <header className="studio-header">
-        <div className="studio-header__left">
-          <button
-            type="button"
-            className="studio-header__logo-btn"
-            onClick={onNavigateLanding}
-            aria-label="Return to MuseLab landing page"
-          >
-            <MuseLabLogo className="studio-header__logo" />
-          </button>
-          <span className="studio-header__divider" aria-hidden="true">/</span>
-          <span className="studio-header__project" title={project.brief.projectName}>
-            {project.brief.projectName}
-          </span>
-        </div>
-
-        <div className="studio-header__right">
-          <button
-            type="button"
-            className="studio-header__back"
-            onClick={onBackToIdeaMachine}
-          >
-            ← Idea Machine
-          </button>
-          <button
-            type="button"
-            className="studio-header__back"
-            onClick={onNavigateSavedProjects}
-          >
-            Saved Projects
-          </button>
+      <GlobalNav
+        activeRoute="studio"
+        contextLabel={project.brief.projectName}
+        onNavigateLanding={onNavigateLanding}
+        onNavigateIdeaMachine={onBackToIdeaMachine}
+        onNavigateSavedProjects={onNavigateSavedProjects}
+        onNavigateProfile={onNavigateProfile}
+        onStartNewProject={onStartNewProject}
+        contextualAction={
           <button
             type="button"
             className="studio-header__save"
             disabled={isSavingProject}
-            onClick={async () => {
-              const isUpdate = Boolean(savedProjectId);
-              try {
-                await onSaveProject();
-                showToast(isUpdate ? 'Project updated' : 'Project saved');
-              } catch {
-                showToast('Could not save project');
-              }
-            }}
+            onClick={() => void handleSaveWithFeedback()}
           >
             {isSavingProject
               ? 'Saving…'
@@ -573,43 +705,56 @@ export function StudioPage({
                 ? 'Update Project'
                 : 'Save Project'}
           </button>
-          <span className="studio-header__badge">Studio</span>
+        }
+      />
+
+      <main className="studio-stage-main">
+        {/* Living Creative Pipeline connected strictly to real API states */}
+        <GenerationFlowCanvas
+          project={project}
+          workspace={workspace}
+          onRetryModule={(moduleId) => {
+            if (moduleId === 'cover') void handleGenerateCover();
+            else if (moduleId === 'titles') void handleGenerateTitles();
+            else if (moduleId === 'description') void handleGenerateDescription();
+            else if (moduleId === 'hashtags') void handleGenerateHashtags();
+          }}
+          onJumpToCoverControls={handleJumpToCoverControls}
+          onOpenBriefDrawer={() => setIsBriefDrawerOpen(true)}
+        />
+
+        {/* Signature centerpiece: Square album sleeve + emerging CD */}
+        <ReleaseCdStage
+          project={project}
+          workspace={workspace}
+          onJumpToCoverControls={handleJumpToCoverControls}
+        />
+
+        {/* Contextual Project Brief & Media entry point inside workspace */}
+        <div className="studio-brief-bar">
+          <button
+            ref={briefTriggerRef}
+            type="button"
+            className="studio-header__drawer-btn"
+            aria-expanded={isBriefDrawerOpen}
+            aria-controls="studio-brief-drawer"
+            onClick={() => setIsBriefDrawerOpen((prev) => !prev)}
+          >
+            Edit Brief &amp; Media
+          </button>
         </div>
-      </header>
 
-      {/* Mobile / tablet view switcher */}
-      <nav className="studio-mobile-nav" aria-label="Workspace panels">
-        <button
-          type="button"
-          className={mobilePanel === 'assets' ? 'is-active' : ''}
-          onClick={() => setMobilePanel('assets')}
-        >
-          Project Assets
-        </button>
-        <button
-          type="button"
-          className={mobilePanel === 'pipeline' ? 'is-active' : ''}
-          onClick={() => setMobilePanel('pipeline')}
-        >
-          Pipeline &amp; Preview
-        </button>
-      </nav>
-
-      <main className={`studio-layout view-${mobilePanel}`}>
-        <div className="studio-layout__sidebar">
-          <ProjectAssetsSidebar
-            project={project}
-            onEditInputs={onBackToIdeaMachine}
-          />
-        </div>
-
-        <div className="studio-layout__pipeline">
-          <StudioWorkflowCanvas
+        {/* Phase 3 unified editorial release metadata replacing the old 3-column dashboard */}
+        <div ref={workflowSectionRef} className="studio-workflow-anchor">
+          <ReleaseMetadata
             project={project}
             workspace={workspace}
+            savedProjectId={savedProjectId}
+            isSavingProject={isSavingProject}
             isPlaceholderMode={generationService.isPlaceholderMode}
+            onSaveProject={handleSaveWithFeedback}
             onSelectModule={handleSelectModule}
-            onGenerateCover={() => void handleGenerateCover()}
+            onGenerateCover={(count) => void handleGenerateCover({ count })}
             onSelectCover={handleSelectCover}
             onUploadCustomCover={handleUploadCustomCover}
             onRemoveCustomCover={handleRemoveCustomCover}
@@ -627,6 +772,45 @@ export function StudioPage({
           />
         </div>
       </main>
+
+      {/* Accessible slide-over Brief & Media drawer */}
+      {isBriefDrawerOpen && (
+        <div
+          className="studio-drawer-backdrop"
+          onClick={closeBriefDrawer}
+        >
+          <aside
+            id="studio-brief-drawer"
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Brief and Media"
+            className="studio-drawer"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="studio-drawer__bar">
+              <span className="studio-drawer__title">Brief &amp; Media</span>
+              <button
+                type="button"
+                className="studio-drawer__close"
+                aria-label="Close Brief and Media drawer"
+                onClick={closeBriefDrawer}
+              >
+                Close
+              </button>
+            </div>
+            <div className="studio-drawer__body">
+              <ProjectAssetsSidebar
+                project={project}
+                onEditInputs={() => {
+                  setIsBriefDrawerOpen(false);
+                  onBackToIdeaMachine();
+                }}
+              />
+            </div>
+          </aside>
+        </div>
+      )}
 
       {toast && (
         <div className="studio-toast" role="status" aria-live="polite">

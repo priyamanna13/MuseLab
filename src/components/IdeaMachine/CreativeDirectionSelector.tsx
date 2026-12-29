@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import type { CreativeDirectionOption } from '../../types/ideaMachine';
 import { OTHER_DIRECTION_ID } from '../../data/ideaMachineConfig';
 import JellyRadioGroup from './JellyRadioGroup';
@@ -29,10 +29,7 @@ export function CreativeDirectionSelector({
   onContinue,
   onEdit
 }: CreativeDirectionSelectorProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
   const otherInputRef = useRef<HTMLInputElement>(null);
-  const settleTimerRef = useRef<number | null>(null);
-  const [isSettling, setIsSettling] = useState(false);
 
   const hasOther = selectedDirections.includes(OTHER_DIRECTION_ID);
 
@@ -41,14 +38,6 @@ export function CreativeDirectionSelector({
       otherInputRef.current.focus({ preventScroll: true });
     }
   }, [isActive, hasOther]);
-
-  useEffect(() => {
-    return () => {
-      if (settleTimerRef.current) {
-        window.clearTimeout(settleTimerRef.current);
-      }
-    };
-  }, []);
 
   const resolvedLabels = selectedDirections
     .map((id) => {
@@ -64,40 +53,8 @@ export function CreativeDirectionSelector({
     (!hasOther || otherDirection.trim().length > 0);
 
   const handleContinueClick = () => {
-    if (!isValid || isSettling) return;
-    const reduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
-    if (reduced) {
-      onContinue();
-      return;
-    }
-
-    // Measure current height and smoothly collapse the entire direction section
-    // while unselected pills fade and shrink out.
-    const el = rootRef.current;
-    if (el && typeof el.animate === 'function') {
-      const fromHeight = el.getBoundingClientRect().height;
-      el.style.overflow = 'hidden';
-      el.animate(
-        [
-          { height: `${fromHeight}px`, opacity: 1 },
-          { height: `${Math.min(fromHeight, 56)}px`, opacity: 0.96 }
-        ],
-        {
-          duration: 450,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-        }
-      );
-    }
-
-    setIsSettling(true);
-    settleTimerRef.current = window.setTimeout(() => {
-      if (el) el.style.overflow = '';
-      setIsSettling(false);
-      onContinue();
-    }, 450);
+    if (!isValid) return;
+    onContinue();
   };
 
   if (!isActive && resolvedLabels.length > 0) {
@@ -123,13 +80,12 @@ export function CreativeDirectionSelector({
   }
 
   return (
-    <div ref={rootRef} className={`im-dir${isSettling ? ' is-settling' : ''}`}>
+    <div className="im-dir">
       <JellyRadioGroup
         ariaLabel="Creative direction"
         options={options}
         multiple
         values={selectedDirections}
-        collapsed={isSettling}
         onToggle={onToggleDirection}
       />
 
@@ -171,7 +127,7 @@ export function CreativeDirectionSelector({
         <button
           type="button"
           className="im-continue-btn"
-          disabled={!isValid || isSettling}
+          disabled={!isValid}
           onClick={handleContinueClick}
         >
           Continue

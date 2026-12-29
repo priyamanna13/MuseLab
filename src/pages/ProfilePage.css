@@ -1,0 +1,332 @@
+/* ============================================================================
+ * Profile & Account UI — MuseLab
+ * Minimal dark editorial layout matching MuseLab's existing design system.
+ * ============================================================================ */
+
+.pf-page {
+  --pf-bg: #080808;
+  --pf-ink: #f4efe6;
+  --pf-stone: rgba(232, 227, 217, 0.72);
+  --pf-brass: #c8b89a;
+  --pf-hairline: rgba(232, 227, 217, 0.1);
+  --pf-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  position: relative;
+  min-height: 100dvh;
+  width: 100%;
+  background: var(--pf-bg);
+  color: var(--pf-ink);
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+.pf-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(
+      760px 340px at 50% -10%,
+      rgba(200, 184, 154, 0.045) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at center,
+      rgba(8, 8, 8, 0) 45%,
+      rgba(8, 8, 8, 0.72) 100%
+    );
+}
+
+.pf-main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: clamp(24px, 4.5vw, 52px) clamp(18px, 4vw, 36px) clamp(56px, 8vw, 84px);
+}
+
+.pf-shell {
+  width: 100%;
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(26px, 4vw, 36px);
+}
+
+/* Return link */
+.pf-back {
+  align-self: flex-start;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  color: rgba(232, 227, 217, 0.74);
+  font-family: var(--pf-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.pf-back:hover {
+  color: var(--pf-ink);
+}
+
+.pf-back:focus-visible,
+.pf-link-btn:focus-visible {
+  outline: 2px solid var(--pf-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* Identity header */
+.pf-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding-bottom: clamp(24px, 3.5vw, 32px);
+  border-bottom: 1px solid var(--pf-hairline);
+}
+
+.pf-avatar {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(232, 227, 217, 0.22);
+  background: rgba(244, 239, 230, 0.035);
+  color: rgba(244, 239, 230, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-identity__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pf-identity__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.pf-name {
+  margin: 0;
+  font-size: clamp(24px, 3.2vw, 34px);
+  font-weight: 500;
+  letter-spacing: -0.028em;
+  line-height: 1.1;
+  color: var(--pf-ink);
+}
+
+.pf-badge {
+  font-family: var(--pf-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--pf-brass);
+  border: 1px solid rgba(200, 184, 154, 0.36);
+  background: rgba(200, 184, 154, 0.07);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.pf-sub {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--pf-stone);
+  max-width: 48ch;
+}
+
+/* Editorial hairline sections */
+.pf-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: clamp(22px, 3vw, 28px);
+  border-bottom: 1px solid var(--pf-hairline);
+}
+
+.pf-section--last {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.pf-section__label {
+  margin: 0;
+  font-family: var(--pf-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.64);
+}
+
+.pf-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.pf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(232, 227, 217, 0.06);
+}
+
+.pf-row:first-child {
+  border-top: 0;
+  padding-top: 6px;
+}
+
+.pf-row.is-muted .pf-row__key {
+  color: rgba(232, 227, 217, 0.56);
+}
+
+.pf-row__key {
+  font-size: 15px;
+  color: var(--pf-ink);
+}
+
+.pf-row__val {
+  font-size: 14px;
+  color: var(--pf-stone);
+  text-align: right;
+}
+
+.pf-row__val--inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pf-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-link-btn {
+  min-height: 32px;
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid rgba(200, 184, 154, 0.45);
+  color: var(--pf-brass);
+  font-family: var(--pf-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease;
+}
+
+.pf-link-btn:hover {
+  color: var(--pf-ink);
+  border-bottom-color: var(--pf-ink);
+}
+
+.pf-state {
+  font-family: var(--pf-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(232, 227, 217, 0.56);
+}
+
+.pf-state.is-active {
+  color: var(--pf-brass);
+}
+
+/* Account actions */
+.pf-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 0;
+  border-top: 1px solid rgba(232, 227, 217, 0.06);
+}
+
+.pf-action-row:first-child {
+  border-top: 0;
+  padding-top: 6px;
+}
+
+.pf-action-row__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 220px;
+}
+
+.pf-action-row__title {
+  font-size: 15px;
+  color: var(--pf-ink);
+}
+
+.pf-action-row__hint {
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(232, 227, 217, 0.62);
+}
+
+.pf-pill-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 227, 217, 0.18);
+  background: rgba(244, 239, 230, 0.03);
+  color: rgba(232, 227, 217, 0.58);
+  font-family: var(--pf-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: not-allowed;
+}
+
+/* Mobile touch targets & clean stacking */
+@media (max-width: 640px) {
+  .pf-identity {
+    gap: 14px;
+  }
+
+  .pf-avatar {
+    width: 56px;
+    height: 56px;
+  }
+
+  .pf-back,
+  .pf-link-btn,
+  .pf-pill-btn {
+    min-height: 44px;
+  }
+
+  .pf-pill-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-back,
+  .pf-link-btn {
+    transition: none;
+  }
+}

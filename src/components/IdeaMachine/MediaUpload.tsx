@@ -268,7 +268,13 @@ export function MediaUpload({
           onClick={openFilePicker}
           role="button"
           tabIndex={0}
-          aria-label="Bring your sound in. Drop your audio or video here, or browse files."
+          aria-label={`${
+            rules.kind === 'video' ? 'Bring your footage in.' : 'Bring your sound in.'
+          } ${
+            rules.kind === 'video'
+              ? 'Drop your video file here, or browse files.'
+              : 'Drop your audio track here, or browse files.'
+          }`}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
@@ -295,7 +301,11 @@ export function MediaUpload({
           </div>
 
           <div className="im-upload__copy">
-            <p className="im-upload__heading">Bring your sound in.</p>
+            <p className="im-upload__heading">
+              {rules.kind === 'video'
+                ? 'Bring your footage in.'
+                : 'Bring your sound in.'}
+            </p>
             <p className="im-upload__sub">
               {effectiveStatus === 'dragging'
                 ? 'Release to select file.'
@@ -303,7 +313,9 @@ export function MediaUpload({
                   ? 'Checking file format and size…'
                   : effectiveStatus === 'processing'
                     ? 'Preparing local preview…'
-                    : 'Drop your audio or video here, or browse files.'}
+                    : rules.kind === 'video'
+                      ? 'Drop your video file here, or browse files.'
+                      : 'Drop your audio track here, or browse files.'}
             </p>
           </div>
 

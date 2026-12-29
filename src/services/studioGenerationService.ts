@@ -12,7 +12,10 @@ import { COVER_FORMAT_COPY } from '../types/studio';
  */
 export interface StudioGenerationService {
   readonly isPlaceholderMode: boolean;
-  generateCoverVariations(project: StudioProjectContext): Promise<CoverVariation[]>;
+  generateCoverVariations(
+    project: StudioProjectContext,
+    opts?: { count?: 1 | 3 }
+  ): Promise<CoverVariation[]>;
   generateTitles(project: StudioProjectContext): Promise<TitleIdeaItem[]>;
   regenerateTitle(
     project: StudioProjectContext,
@@ -42,14 +45,16 @@ export const placeholderStudioGenerationService: StudioGenerationService = {
   isPlaceholderMode: true,
 
   async generateCoverVariations(
-    project: StudioProjectContext
+    project: StudioProjectContext,
+    opts?: { count?: 1 | 3 }
   ): Promise<CoverVariation[]> {
     await wait(520);
     const { category, projectName, mood, genre } = project.brief;
     const formatCopy = COVER_FORMAT_COPY[category];
     const stamp = Date.now();
+    const count = opts?.count === 3 ? 3 : 1;
 
-    return [1, 2, 3].map((idx) => ({
+    return Array.from({ length: count }, (_, i) => i + 1).map((idx) => ({
       id: `cover-placeholder-${stamp}-${idx}`,
       label: `${formatCopy.variationLabel} ${idx}`,
       source: 'generated-placeholder',
@@ -130,6 +135,275 @@ export const placeholderStudioGenerationService: StudioGenerationService = {
     return Array.from(tags)
       .filter((t) => t.length > 1)
       .join(' ');
+  }
+};
+
+type GenerateAction = 'cover' | 'titles' | 'title-item' | 'description' | 'hashtags';
+
+const API_ENDPOINT = '/api/generate';
+const TRANSIENT_RETRY_DELAY_MS = 1400;
+
+const FRIENDLY_RETRY_MESSAGE =
+  "Couldn't complete this just now. You can try again.";
+const FRIENDLY_SLOW_MESSAGE =
+  'Taking a little longer than expected. Your work is safe.';
+const FRIENDLY_QUOTA_MESSAGE =
+  'Daily generation limit reached. Your work is safe.';
+
+function isPermanentOrQuotaError(status: number, rawMessage: string): boolean {
+  if (status === 400 || status === 401 || status === 403 || status === 402) {
+    return true;
+  }
+  return /limit:\s*0|quota|billing|daily|api.?key|unauthorized|forbidden|invalid.*key|permission|exhausted/i.test(
+    rawMessage
+  );
+}
+
+function isTransientTextError(status: number, rawMessage: string): boolean {
+  if (isPermanentOrQuotaError(status, rawMessage)) return false;
+  if (status === 503 || status === 502 || status === 504) return true;
+  if (status === 429) {
+    return /high demand|spike|temporar|overloaded|try again|unavailable|busy/i.test(
+      rawMessage
+    );
+  }
+  return /high demand|spike|temporar|overloaded|unavailable/i.test(rawMessage);
+}
+
+function toFriendlyTextError(
+  status: number,
+  rawMessage: string,
+  wasTimeout: boolean
+): string {
+  if (wasTimeout) return FRIENDLY_SLOW_MESSAGE;
+  if (isPermanentOrQuotaError(status, rawMessage) && /quota|limit|billing|daily|exhausted/i.test(rawMessage)) {
+    return FRIENDLY_QUOTA_MESSAGE;
+  }
+  return FRIENDLY_RETRY_MESSAGE;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function callGenerateApi<T>(
+  action: GenerateAction,
+  project: StudioProjectContext,
+  extra?: Record<string, unknown>,
+  timeoutMs = 55_000
+): Promise<T> {
+  const isTextAction = action !== 'cover';
+  const maxAttempts = isTextAction ? 2 : 1; // At most ONE automatic retry for transient text failures; NEVER retry cover
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const response = await fetch(API_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          brief: {
+            category: project.brief.category,
+            categoryLabel: project.brief.categoryLabel,
+            projectName: project.brief.projectName,
+            creativeBrief: project.brief.creativeBrief,
+            genre: project.brief.genre,
+            mood: project.brief.mood,
+            targetAudience: project.brief.targetAudience,
+            creativeDirections: project.brief.creativeDirections,
+            otherDirection: project.brief.otherDirection,
+            customInstructions: project.brief.customInstructions
+          },
+          ...extra
+        }),
+        signal: controller.signal
+      });
+
+      const data = (await response.json().catch(() => null)) as
+        | (T & { error?: string })
+        | null;
+
+      if (!response.ok) {
+        const rawMessage =
+          data?.error || `Generation request failed (${response.status}).`;
+
+        if (!isTextAction) {
+          throw new Error(rawMessage);
+        }
+
+        // Sanitized developer diagnostics (no credentials, headers, or brief contents)
+        console.warn('[MuseLab AI]', {
+          action,
+          attempt,
+          status: response.status,
+          detail: rawMessage
+        });
+
+        const shouldRetry =
+          attempt < maxAttempts && isTransientTextError(response.status, rawMessage);
+
+        if (shouldRetry) {
+          await sleep(TRANSIENT_RETRY_DELAY_MS);
+          continue;
+        }
+
+        throw new Error(toFriendlyTextError(response.status, rawMessage, false));
+      }
+
+      if (!data) {
+        if (!isTextAction) {
+          throw new Error('Server returned an empty response.');
+        }
+        throw new Error(FRIENDLY_RETRY_MESSAGE);
+      }
+
+      return data;
+    } catch (err) {
+      const isAbort = err instanceof Error && err.name === 'AbortError';
+
+      if (!isTextAction) {
+        if (isAbort) {
+          throw new Error('Generation request timed out. Please retry.');
+        }
+        throw err instanceof Error
+          ? err
+          : new Error('Unable to reach the generation service.');
+      }
+
+      // Already converted to friendly message above
+      if (
+        err instanceof Error &&
+        (err.message === FRIENDLY_RETRY_MESSAGE ||
+          err.message === FRIENDLY_SLOW_MESSAGE ||
+          err.message === FRIENDLY_QUOTA_MESSAGE)
+      ) {
+        throw err;
+      }
+
+      console.warn('[MuseLab AI]', {
+        action,
+        attempt,
+        detail: err instanceof Error ? err.message : 'Network error'
+      });
+
+      throw new Error(toFriendlyTextError(0, '', isAbort));
+    } finally {
+      window.clearTimeout(timer);
+    }
+  }
+
+  throw new Error(FRIENDLY_RETRY_MESSAGE);
+}
+
+/**
+ * Real server-backed Google Gemini generation service.
+ * Calls POST /api/generate so GEMINI_API_KEY stays strictly server-side.
+ */
+export const geminiStudioGenerationService: StudioGenerationService = {
+  isPlaceholderMode: false,
+
+  async generateCoverVariations(
+    project: StudioProjectContext,
+    opts?: { count?: 1 | 3 }
+  ): Promise<CoverVariation[]> {
+    const count = opts?.count === 3 ? 3 : 1;
+    const data = await callGenerateApi<{
+      variations?: Array<{
+        id?: string;
+        label?: string;
+        imageUrl?: string;
+        aspect?: CoverVariation['aspect'];
+        note?: string;
+      }>;
+    }>('cover', project, { count }, count === 3 ? 110_000 : 55_000);
+
+    const list = Array.isArray(data.variations) ? data.variations : [];
+    const formatCopy = COVER_FORMAT_COPY[project.brief.category];
+
+    const normalized: CoverVariation[] = list
+      .filter((v) => typeof v.imageUrl === 'string' && v.imageUrl.length > 0)
+      .map((v, idx) => ({
+        id: v.id || `cover-ai-${Date.now()}-${idx + 1}`,
+        label: v.label || (count === 1 ? 'AI Cover' : `AI Cover ${idx + 1}`),
+        source: 'generated-ai',
+        imageUrl: v.imageUrl ?? null,
+        aspect: v.aspect ?? '1:1',
+        isPlaceholder: false,
+        note: v.note ?? formatCopy.variationLabel
+      }));
+
+    if (normalized.length === 0) {
+      throw new Error('No artwork was returned by the image generator.');
+    }
+
+    return normalized;
+  },
+
+  async generateTitles(project: StudioProjectContext): Promise<TitleIdeaItem[]> {
+    const data = await callGenerateApi<{ titles?: unknown }>('titles', project);
+    const list = Array.isArray(data.titles) ? data.titles : [];
+    const stamp = Date.now();
+    const items = list
+      .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+      .map((text, idx) => ({
+        id: `title-${stamp}-${idx + 1}`,
+        text: text.trim(),
+        isPlaceholder: false
+      }));
+
+    if (items.length === 0) {
+      throw new Error('No title ideas were returned by Gemini.');
+    }
+
+    return items;
+  },
+
+  async regenerateTitle(
+    project: StudioProjectContext,
+    index: number
+  ): Promise<TitleIdeaItem> {
+    const data = await callGenerateApi<{ title?: unknown }>(
+      'title-item',
+      project,
+      { index }
+    );
+    const text = typeof data.title === 'string' ? data.title.trim() : '';
+    if (!text) {
+      throw new Error('Gemini returned an empty title.');
+    }
+    return {
+      id: `title-regen-${Date.now()}-${index}`,
+      text,
+      isPlaceholder: false
+    };
+  },
+
+  async generateDescription(project: StudioProjectContext): Promise<string> {
+    const data = await callGenerateApi<{ description?: unknown }>(
+      'description',
+      project
+    );
+    const text =
+      typeof data.description === 'string' ? data.description.trim() : '';
+    if (!text) {
+      throw new Error('Gemini returned an empty description.');
+    }
+    return text;
+  },
+
+  async generateHashtags(project: StudioProjectContext): Promise<string> {
+    const data = await callGenerateApi<{ hashtags?: unknown }>(
+      'hashtags',
+      project
+    );
+    const text = typeof data.hashtags === 'string' ? data.hashtags.trim() : '';
+    if (!text) {
+      throw new Error('Gemini returned empty hashtags.');
+    }
+    return text;
   }
 };
 
