@@ -41,7 +41,7 @@ const CD_HALF_TAN = Math.tan(((CD_FOV_DEG / 2) * Math.PI) / 180);
 // Outer disc radius (~1.003 + chamfer) plus horizontal breathing room on portrait viewports.
 const CD_RADIUS_FRAMED = 1.15;
 
-function computeCameraZ(baseZ: number, aspect: number): number {
+function computeFramedCameraZ(baseZ: number, aspect: number): number {
   // Preserve exact approved desktop / landscape framing untouched.
   if (aspect >= 0.9) return baseZ;
   // On portrait mobile viewports, fit the full circular disc cleanly inside
@@ -50,10 +50,18 @@ function computeCameraZ(baseZ: number, aspect: number): number {
   return Math.max(baseZ * 1.24, minFitZ);
 }
 
+function computeScrollCameraZ(baseZ: number, aspect: number): number {
+  // Preserve exact approved desktop / landscape framing untouched.
+  if (aspect >= 0.9) return baseZ;
+  // On portrait mobile viewports, zoom close enough for the intended
+  // cropped partial-vinyl arc composition during scroll stages 00–04.
+  return aspect < 0.68 ? baseZ * 1.48 : baseZ * 1.24;
+}
+
 function getInitialCameraZ(baseZ: number): number {
   if (typeof window === 'undefined') return baseZ;
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-  return computeCameraZ(baseZ, aspect);
+  return computeFramedCameraZ(baseZ, aspect);
 }
 
 /**
@@ -178,14 +186,15 @@ export function LandingPage({
 
     const s = cdStateRef.current;
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const zScale = (z: number) => computeCameraZ(z, aspect);
+    const zFramed = (z: number) => computeFramedCameraZ(z, aspect);
+    const zScroll = (z: number) => computeScrollCameraZ(z, aspect);
     const isPortrait = aspect < 0.85;
 
     // Reset opening pose immediately
     Object.assign(s, {
       cameraX: 0,
       cameraY: 0,
-      cameraZ: zScale(4.05),
+      cameraZ: zFramed(4.05),
       lookAtX: 0,
       lookAtY: 0,
       discX: 0,
@@ -272,9 +281,9 @@ export function LandingPage({
         {
           cameraX: isPortrait ? 0.0 : 0.24,
           cameraY: isPortrait ? 0.1 : 0.06,
-          cameraZ: zScale(isPortrait ? 2.22 : 2.18),
-          discX: isPortrait ? -0.14 : -0.68,
-          discY: isPortrait ? 0.36 : -0.02,
+          cameraZ: zScroll(isPortrait ? 2.22 : 2.18),
+          discX: isPortrait ? -0.16 : -0.68,
+          discY: isPortrait ? 0.68 : -0.02,
           discRotX: reducedMotion ? 0 : -0.16,
           discRotY: reducedMotion ? 0 : 0.24,
           discRotZ: reducedMotion ? 0 : deg(-54),
@@ -312,9 +321,9 @@ export function LandingPage({
         {
           cameraX: isPortrait ? 0.0 : 0.22,
           cameraY: isPortrait ? 0.08 : 0.04,
-          cameraZ: zScale(isPortrait ? 2.16 : 2.08),
-          discX: isPortrait ? -0.14 : -0.66,
-          discY: isPortrait ? 0.36 : -0.04,
+          cameraZ: zScroll(isPortrait ? 2.16 : 2.08),
+          discX: isPortrait ? -0.16 : -0.66,
+          discY: isPortrait ? 0.68 : -0.04,
           discRotY: reducedMotion ? 0 : 0.2,
           discRotZ: reducedMotion ? 0 : deg(-126),
           activeAngle: deg(126),
@@ -351,9 +360,9 @@ export function LandingPage({
         {
           cameraX: isPortrait ? 0.0 : 0.26,
           cameraY: isPortrait ? -0.02 : -0.04,
-          cameraZ: zScale(isPortrait ? 2.26 : 2.22),
-          discX: isPortrait ? -0.14 : -0.74,
-          discY: isPortrait ? 0.38 : 0.02,
+          cameraZ: zScroll(isPortrait ? 2.26 : 2.22),
+          discX: isPortrait ? -0.16 : -0.74,
+          discY: isPortrait ? 0.72 : 0.02,
           discRotX: reducedMotion ? 0 : 0.08,
           discRotY: reducedMotion ? 0 : 0.26,
           discRotZ: reducedMotion ? 0 : deg(-198),
@@ -393,9 +402,9 @@ export function LandingPage({
         {
           cameraX: isPortrait ? 0.0 : 0.22,
           cameraY: isPortrait ? 0.04 : -0.04,
-          cameraZ: zScale(isPortrait ? 2.2 : 2.12),
-          discX: isPortrait ? -0.14 : -0.68,
-          discY: isPortrait ? 0.36 : 0.02,
+          cameraZ: zScroll(isPortrait ? 2.2 : 2.12),
+          discX: isPortrait ? -0.16 : -0.68,
+          discY: isPortrait ? 0.68 : 0.02,
           discRotY: reducedMotion ? 0 : 0.18,
           discRotZ: reducedMotion ? 0 : deg(-270),
           activeAngle: deg(270),
@@ -432,9 +441,9 @@ export function LandingPage({
         {
           cameraX: isPortrait ? 0.0 : 0.24,
           cameraY: isPortrait ? 0.06 : 0.04,
-          cameraZ: zScale(isPortrait ? 2.22 : 2.16),
-          discX: isPortrait ? -0.14 : -0.66,
-          discY: isPortrait ? 0.36 : -0.02,
+          cameraZ: zScroll(isPortrait ? 2.22 : 2.16),
+          discX: isPortrait ? -0.16 : -0.66,
+          discY: isPortrait ? 0.68 : -0.02,
           discRotX: reducedMotion ? 0 : -0.2,
           discRotY: reducedMotion ? 0 : 0.22,
           discRotZ: reducedMotion ? 0 : deg(-342),
@@ -463,7 +472,7 @@ export function LandingPage({
         {
           cameraX: 0,
           cameraY: 0,
-          cameraZ: zScale(3.62),
+          cameraZ: zFramed(3.62),
           discX: 0,
           discY: 0.12,
           discRotX: reducedMotion ? 0 : -0.09,
@@ -493,7 +502,7 @@ export function LandingPage({
       tl.to(
         s,
         {
-          cameraZ: zScale(4.35),
+          cameraZ: zFramed(4.35),
           discY: isPortrait ? 0.32 : 0.36,
           discRotX: reducedMotion ? 0 : -0.04,
           discRotY: 0,

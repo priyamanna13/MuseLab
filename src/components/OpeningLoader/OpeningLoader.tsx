@@ -117,11 +117,11 @@ export function OpeningLoader({
           ringCount={6}
           motion="pulse"
           speed={0.62}
-          lineThickness={isCompact ? 1.35 : 1.55}
-          glow={0.46}
-          baseRadius={isCompact ? 0.19 : 0.33}
-          radiusStep={isCompact ? 0.05 : 0.095}
-          expansion={isCompact ? 0.04 : 0.075}
+          lineThickness={isCompact ? 1.2 : 1.55}
+          glow={isCompact ? 0.36 : 0.46}
+          baseRadius={isCompact ? 0.28 : 0.33}
+          radiusStep={isCompact ? 0.032 : 0.095}
+          expansion={isCompact ? 0.022 : 0.075}
           taper={1.55}
           dispersion={0}
           grain={0.03}

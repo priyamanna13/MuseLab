@@ -65,6 +65,12 @@
   will-change: opacity, transform, filter;
 }
 
+@media (max-width: 639px) {
+  .opening-loader__logo .muselab-logo__img {
+    width: clamp(128px, 39vw, 174px);
+  }
+}
+
 .opening-loader--logo-visible .opening-loader__logo {
   opacity: 1;
   transform: scale(1);
